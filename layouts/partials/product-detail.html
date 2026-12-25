@@ -247,7 +247,7 @@
 <article class="door-product-detail door-product-commerce pdp" data-variant="catalogue">
   <div class="pdp-shell pdp-crumbs-row">
     <nav class="door-product-breadcrumb pdp-crumbs" aria-label="Breadcrumb">
-      <a href="/">Home</a><span aria-hidden="true">/</span><a href="/products/">Products</a><span aria-hidden="true">/</span><span aria-current="page">{{ $title }}</span>
+<a href="{{ partial "site-url.html" "/" }}">Home</a><span aria-hidden="true">/</span><a href="{{ partial "site-url.html" "/products/" }}">Products</a><span aria-hidden="true">/</span><span aria-current="page">{{ $title }}</span>
     </nav>
     {{- /* Three arrangements of the same markup. The switch is a review tool:
        it only appears when the URL carries ?layout=, so a visitor never sees
@@ -314,8 +314,8 @@
         {{- end -}}
         {{ with (partial "claim-text.html" (dict "text" $heroSubtitle)) }}<p class="door-product-lede pdp-lede">{{ . }}</p>{{ end }}
         <div class="door-product-button-row pdp-hero-actions">
-          <a class="door-product-button door-product-button-primary" href="{{ .Params.inquiryUrl | default "/contact/" }}">Request Quote <span aria-hidden="true">-&gt;</span></a>
-          <a class="door-product-button door-product-button-ghost" href="/products/">See the collection</a>
+<a class="door-product-button door-product-button-primary" href="{{ partial "site-url.html" (.Params.inquiryUrl | default "/contact/") }}">Request Quote <span aria-hidden="true">-&gt;</span></a>
+<a class="door-product-button door-product-button-ghost" href="{{ partial "site-url.html" "/products/" }}">See the collection</a>
         </div>
       </div>
     </div>
@@ -414,8 +414,9 @@
           {{- $rImage := index . "displayImage" | default (index . "image") -}}
           {{- $rTitle := index . "title" -}}
           {{- $rAlt := index . "displayImageAlt" | default $rTitle -}}
-          {{- $rUrl := index . "url" -}}
-          {{- $isCurrent := eq $rUrl $.RelPermalink -}}
+{{- $rUrl := index . "url" -}}
+{{- $rUrl = partial "site-url.html" $rUrl -}}
+{{- $isCurrent := eq $rUrl $.RelPermalink -}}
           <li class="pdp-collection-item{{ if $isCurrent }} is-current{{ end }}">
             {{ if $isCurrent }}
               <figure>
@@ -487,7 +488,7 @@
               <h3>{{ $name }}</h3>
             </article>
           {{ end }}
-          <a class="door-product-custom-finish" href="/contact/">
+<a class="door-product-custom-finish" href="{{ partial "site-url.html" "/contact/" }}">
             <span aria-hidden="true"></span>
             <strong>Custom Finish</strong>
             {{ with (partial "claim.html" (dict "text" "Any color available")) }}<small>{{ . }}</small>{{ end }}
@@ -513,8 +514,8 @@
         <h2 id="pdp-closing-heading">Specify this door for your project</h2>
       </div>
       <div class="pdp-closing-actions">
-        <a class="pdp-closing-button" href="{{ .Params.inquiryUrl | default "/contact/" }}">Request a quote</a>
-        <a class="pdp-closing-link" href="/products/">See the collection</a>
+<a class="pdp-closing-button" href="{{ partial "site-url.html" (.Params.inquiryUrl | default "/contact/") }}">Request a quote</a>
+<a class="pdp-closing-link" href="{{ partial "site-url.html" "/products/" }}">See the collection</a>
       </div>
     </div>
   </section>

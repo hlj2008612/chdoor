@@ -93,7 +93,7 @@
   <section class="door-case-hero" style="--door-case-hero-image: url('{{ partial "asset-url.html" (dict "path" $heroImage "width" 1920) }}');">
     <div class="door-case-container door-case-hero-inner">
       <nav class="door-case-breadcrumb" aria-label="Breadcrumb">
-        <a href="/">Home</a><span>/</span><a href="/case-studies/">Case Studies</a><span>/</span><span>{{ $title }}</span>
+<a href="{{ partial "site-url.html" "/" }}">Home</a><span>/</span><a href="{{ partial "site-url.html" "/case-studies/" }}">Case Studies</a><span>/</span><span>{{ $title }}</span>
       </nav>
       <h1>{{ $title }}</h1>
     </div>
@@ -189,12 +189,12 @@
             {{- if or (in (lower $description) "todo") (in (lower $description) "placeholder") -}}{{- $description = "" -}}{{- end -}}
             <article class="door-case-product-card">
               {{ if $image }}
-                <a class="door-case-product-media" href="{{ index $item "url" }}" aria-label="{{ index $item "title" }}">
+<a class="door-case-product-media" href="{{ partial "site-url.html" (index $item "url") }}" aria-label="{{ index $item "title" }}">
                   {{ partial "img.html" (dict "src" $image "alt" (index $item "title") "sizes" "(min-width: 900px) 30vw, 90vw" "ratio" "auto") }}
                 </a>
               {{ end }}
               <div class="door-case-product-body">
-                <h3><a href="{{ index $item "url" }}">{{ index $item "title" }}</a></h3>
+<h3><a href="{{ partial "site-url.html" (index $item "url") }}">{{ index $item "title" }}</a></h3>
                 {{ with $description }}<p>{{ . }}</p>{{ end }}
               </div>
             </article>

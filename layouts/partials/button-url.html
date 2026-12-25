@@ -19,8 +19,9 @@
 {{- $currentPath := .currentPath | default "" -}}
 {{- $samePageAnchor := .samePageAnchor | default "" -}}
 {{- $label := .label | default "" -}}
-{{- $resolved := $url -}}
-{{- if and $url $currentPath (eq $url $currentPath) -}}
+{{- $renderedUrl := partial "site-url.html" $url -}}
+{{- $resolved := $renderedUrl -}}
+{{- if and $url $currentPath (eq $renderedUrl $currentPath) -}}
   {{- $resolved = "" -}}
   {{- if and $samePageAnchor (findRE `(?i)quote|inquir|consult|contact|message|enquir` $label) -}}
     {{- $resolved = printf "#%s" $samePageAnchor -}}
@@ -32,9 +33,9 @@
        drafts, so the check is not hypothetical. Dropping the button is the
        honest outcome — inventing a substitute destination would put the
        visitor on a page the label does not describe. */ -}}
-{{- with $resolved -}}
+{{- with $url -}}
   {{- if and (hasPrefix . "/") (not (hasPrefix . "//")) -}}
-    {{- $path := index (split (index (split . "#") 0) "?") 0 -}}
+    {{- $path := partial "site-path.html" . -}}
     {{- if and $path (not (site.GetPage $path)) -}}{{- $resolved = "" -}}{{- end -}}
   {{- end -}}
 {{- end -}}

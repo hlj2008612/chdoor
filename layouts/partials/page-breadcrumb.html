@@ -26,6 +26,7 @@
 {{- $text := .text | default "" -}}
 {{- $page := .page -}}
 {{- $out := "" -}}
+{{- $homeHref := partial "site-url.html" "/" -}}
 {{- if trim $text " \n\t" -}}
   {{- /* Both separators are in use in the data: ">" and "/". */ -}}
   {{- $crumbs := slice -}}
@@ -44,14 +45,14 @@
       {{- $url := "" -}}
       {{- if $isFirst -}}{{- $url = "/" -}}{{- end -}}
       {{- if $isLast -}}{{- $url = $page.RelPermalink -}}{{- end -}}
-      {{- $nodes = $nodes | append (dict "@type" "ListItem" "position" (add $index 1) "name" $crumb "item" (absURL $url)) -}}
+      {{- $nodes = $nodes | append (dict "@type" "ListItem" "position" (add $index 1) "name" $crumb "item" (partial "site-abs-url.html" $url)) -}}
       {{- /* Escaping is manual here because the trail is assembled as one HTML
              string, not through the template's context-aware escaper: an
              authored crumb containing `<` would otherwise be injected as markup.
              `htmlEscape` for both the link text and the plain text crumb. */ -}}
       {{- $safeCrumb := htmlEscape $crumb -}}
       {{- if $isFirst -}}
-        {{- $items = $items | append (printf `<a href="/">%s</a>` $safeCrumb) -}}
+        {{- $items = $items | append (printf `<a href="%s">%s</a>` $homeHref $safeCrumb) -}}
       {{- else -}}
         {{- $items = $items | append (printf `<span>%s</span>` $safeCrumb) -}}
       {{- end -}}

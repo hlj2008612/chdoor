@@ -25,8 +25,7 @@
 {{- $resolved := $url -}}
 {{- if $url -}}
   {{- if and (hasPrefix $url "/") (not (hasPrefix $url "//")) -}}
-    {{- $path := index (split $url "#") 0 -}}
-    {{- $path = index (split $path "?") 0 -}}
+    {{- $path := partial "site-path.html" $url -}}
     {{- if $path -}}
       {{- if not (site.GetPage $path) -}}
         {{- $resolved = $fallback -}}
@@ -34,4 +33,4 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-{{- return $resolved -}}
+{{- return (partial "site-url.html" $resolved) -}}

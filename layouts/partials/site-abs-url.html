@@ -1,0 +1,8 @@
+{{- /* Absolute form of site-url.html for canonical and JSON-LD consumers.
+       External URLs and anchors pass through untouched. */ -}}
+{{- $url := partial "site-url.html" . -}}
+{{- $out := $url -}}
+{{- if and $url (hasPrefix $url "/") (not (hasPrefix $url "//")) -}}
+  {{- $out = absURL $url -}}
+{{- end -}}
+{{- return $out -}}

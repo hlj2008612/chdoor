@@ -64,7 +64,7 @@
            Priority: ogImage (CMS) > image > the site-level fallback. */ -}}
     {{- $ogImage := .Params.ogImage | default .Params.image | default "/images/euro4/hero-room.jpg" -}}
     {{- if hasPrefix $ogImage "static/" -}}{{- $ogImage = strings.TrimPrefix "static" $ogImage -}}{{- end -}}
-    {{- $ogURL := $ogImage | absURL -}}
+    {{- $ogURL := partial "site-abs-url.html" $ogImage -}}
     {{- if not (or (hasPrefix $ogImage "http://") (hasPrefix $ogImage "https://")) -}}
       {{- with resources.Get (strings.TrimPrefix "/" $ogImage) -}}
         {{- with .Fill "1200x630 Center webp q80" -}}{{- $ogURL = .Permalink -}}{{- end -}}
@@ -89,7 +89,7 @@
     <meta name="twitter:title" content="{{ $pageTitle }}">
     {{ with $pageDesc }}<meta name="twitter:description" content="{{ . }}">{{ end }}
     <meta name="twitter:image" content="{{ $ogURL }}">
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="{{ partial "site-url.html" "/favicon.svg" }}" type="image/svg+xml">
 
     {{- /* The opening band paints its photograph as a CSS background, so the
            browser cannot see it until the stylesheet has been parsed and the
@@ -134,8 +134,8 @@
            `crossorigin` is required even though the font is same-origin: font
            fetches are always CORS-mode requests, so a preload without it is
            discarded as a cache miss and the file is downloaded twice. */ -}}
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-sans-latin.woff2" crossorigin="anonymous">
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-latin.woff2" crossorigin="anonymous">
+    <link rel="preload" as="font" type="font/woff2" href="{{ partial "site-url.html" "/fonts/instrument-sans-latin.woff2" }}" crossorigin="anonymous">
+    <link rel="preload" as="font" type="font/woff2" href="{{ partial "site-url.html" "/fonts/instrument-serif-latin.woff2" }}" crossorigin="anonymous">
 
     {{- /* Stylesheets. theme.css is the generated component sheet; site.css is
            the design system. theme.css is wrapped in the `legacy` cascade layer
@@ -217,7 +217,7 @@
            derived from the configured home URL, not from a marketing string. */ -}}
     {{- $orgId := printf "%s#organization" .Site.Home.Permalink -}}
     {{- $contactEmail := (hugo.Data.site.contact | default dict).inquiryEmail | default "" -}}
-    {{- $orgNode := dict "@context" "https://schema.org" "@type" "Organization" "@id" $orgId "name" ($brand.name | default .Site.Title) "url" .Site.BaseURL "logo" (absURL $orgLogo) -}}
+    {{- $orgNode := dict "@context" "https://schema.org" "@type" "Organization" "@id" $orgId "name" ($brand.name | default .Site.Title) "url" .Site.BaseURL "logo" (partial "site-abs-url.html" $orgLogo) -}}
     {{- if $contactEmail -}}
       {{- $orgNode = merge $orgNode (dict "email" $contactEmail "contactPoint" (dict "@type" "ContactPoint" "contactType" "sales" "email" $contactEmail)) -}}
     {{- end -}}
@@ -254,7 +254,7 @@
       {{- if or $bodyFont $headingFont $fontSize (gt (len $faces) 0) -}}
         <style>
           {{- range $faces }}
-          @font-face{font-family:"{{ .name }}";src:url("{{ .file }}");font-display:swap;}
+          @font-face{font-family:"{{ .name }}";src:url("{{ partial "site-url.html" .file }}");font-display:swap;}
           {{- end }}
           :root {
             {{- with $bodyFont }}
@@ -318,7 +318,7 @@
     <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" crossorigin="anonymous" defer></script>
     {{- end }}
     {{- if or (eq (getenv "HUGO_EDIT_MODE") "true") hugo.IsServer }}
-    <script src="/edit/edit.js"></script>
+    <script src="{{ partial "site-url.html" "/edit/edit.js" }}"></script>
     {{- end }}
   </body>
 </html>

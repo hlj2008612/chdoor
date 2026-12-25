@@ -681,7 +681,7 @@
           {{ end }}
           {{ with $section.buttons }}
             {{ range . }}
-              <a class="json-swatch json-swatch-custom" href="{{ index . "url" }}">
+<a class="json-swatch json-swatch-custom" href="{{ partial "site-url.html" (index . "url") }}">
                 <span class="json-swatch-chip json-swatch-plus">+</span>
                 <span class="json-swatch-label">{{ index . "label" }}</span>
               </a>
@@ -767,7 +767,7 @@
               {{ end }}
               {{ with $section.buttons }}
                 {{ range . }}
-                  <a class="json-swatch json-swatch-custom" href="{{ index . "url" }}">
+<a class="json-swatch json-swatch-custom" href="{{ partial "site-url.html" (index . "url") }}">
                     <span class="json-swatch-chip json-swatch-plus">+</span>
                     <span class="json-swatch-label">{{ index . "label" }}</span>
                   </a>
@@ -1029,7 +1029,8 @@
               {{- else -}}
                 {{- /* A card that names a product page must not link to one this
                        build did not emit. See layouts/partials/resolve-card-url.html. */ -}}
-                {{- $itemUrl = partial "resolve-card-url.html" (dict "url" $itemUrl "fallback" (cond (in (slice "product-grid" "category-cards") $type) "/products/" "")) -}}
+{{- $itemUrl = partial "resolve-card-url.html" (dict "url" $itemUrl "fallback" (cond (in (slice "product-grid" "category-cards") $type) "/products/" "")) -}}
+{{- $itemUrl = partial "site-url.html" $itemUrl -}}
                 {{- /* Degrading a missing product page to the catalogue is only a
                        convenience off that page; on /products/ itself it would
                        turn the card into a link back to the page being read. */ -}}
@@ -1356,7 +1357,7 @@
               "country" (slice "United States" "Canada" "United Kingdom" "Germany" "France" "Italy" "Spain" "Netherlands" "United Arab Emirates" "Saudi Arabia" "Australia" "Japan" "South Korea" "Singapore" "Other")
               "inquiry_type" (slice "Product inquiry" "Project quotation" "Custom order" "Dealer / distribution" "Technical support" "Other")
             -}}
-            <form class="json-form" action="/api/inquiry" method="post" data-inquiry-form>
+<form class="json-form" action="{{ partial "site-url.html" "/api/inquiry" }}" method="post" data-inquiry-form>
               <div class="form-status" data-form-status role="status" aria-live="polite"></div>
               {{ range $section.form.fields }}
                 {{- $field := . -}}

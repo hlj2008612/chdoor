@@ -1,0 +1,42 @@
+{{- /* Resolve a site-authored URL for the current baseURL.
+
+       Data files and hand-written templates store internal destinations as
+       root-relative paths ("/products/"). With a baseURL that has a path prefix
+       (for example the GitHub project preview at /chdoor/), those paths leave
+       the project and can land on an unrelated site at the domain root.
+
+       This partial makes an internal URL baseURL-aware. It is idempotent: a
+       URL already carrying the base path, a same-page anchor, a query-only
+       reference, or an external URL is returned unchanged.
+
+       Examples, with baseURL https://example.org/chdoor/:
+         "/"           -> "/chdoor/"
+         "/products/"  -> "/chdoor/products/"
+         "/products/?category=a#grid" -> "/chdoor/products/?category=a#grid"
+         "/chdoor/about/" -> "/chdoor/about/"
+         "https://example.org/x" -> "https://example.org/x"
+         "#contact"    -> "#contact"
+    */ -}}
+{{- $url := . | default "" -}}
+{{- $out := $url -}}
+{{- if $url -}}
+  {{- $basePath := relURL "" -}}
+  {{- if or
+        (hasPrefix $url "#")
+        (hasPrefix $url "?")
+        (hasPrefix $url "//")
+        (hasPrefix $url "http://")
+        (hasPrefix $url "https://")
+        (hasPrefix $url "mailto:")
+        (hasPrefix $url "tel:")
+        (hasPrefix $url "data:")
+        (hasPrefix $url "javascript:")
+  -}}
+    {{- $out = $url -}}
+  {{- else if and (ne $basePath "/") (hasPrefix $url $basePath) -}}
+    {{- $out = $url -}}
+  {{- else -}}
+    {{- $out = relURL (strings.TrimPrefix "/" $url) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

@@ -1,0 +1,17 @@
+{{- /* Return the site-relative page path from an internal URL, without the
+       baseURL path prefix, query string, or fragment. `site.GetPage` expects
+       this form ("/products/"), whereas `.RelPermalink` already carries the
+       prefix ("/chdoor/products/") in a subpath build. Returns "" for
+       non-internal URLs. */ -}}
+{{- $url := partial "site-url.html" . -}}
+{{- $out := "" -}}
+{{- if and $url (hasPrefix $url "/") (not (hasPrefix $url "//")) -}}
+  {{- $path := index (split (index (split $url "#") 0) "?") 0 -}}
+  {{- $basePath := relURL "" -}}
+  {{- if and (ne $basePath "/") (hasPrefix $path $basePath) -}}
+    {{- $path = strings.TrimPrefix (strings.TrimSuffix "/" $basePath) $path -}}
+    {{- if not (hasPrefix $path "/") -}}{{- $path = printf "/%s" $path -}}{{- end -}}
+  {{- end -}}
+  {{- $out = $path -}}
+{{- end -}}
+{{- return $out -}}

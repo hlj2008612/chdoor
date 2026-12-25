@@ -87,7 +87,7 @@
             {{- $label := index . "label" -}}
             {{- $url := index . "url" | default "" -}}
             {{- if $url -}}
-              <a href="{{ $url }}">{{ $label }}</a>
+              <a href="{{ partial "site-url.html" $url }}">{{ $label }}</a>
             {{- else -}}
               <span>{{ $label }}</span>
             {{- end -}}

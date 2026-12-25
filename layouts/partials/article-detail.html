@@ -56,7 +56,7 @@
 <article class="door-article-detail">
   <div class="door-article-container">
     <nav class="door-article-breadcrumb" aria-label="Breadcrumb">
-      <a href="/">Home</a><span aria-hidden="true">/</span><a href="/articles/">Articles</a><span aria-hidden="true">/</span><span aria-current="page">{{ $title }}</span>
+<a href="{{ partial "site-url.html" "/" }}">Home</a><span aria-hidden="true">/</span><a href="{{ partial "site-url.html" "/articles/" }}">Articles</a><span aria-hidden="true">/</span><span aria-current="page">{{ $title }}</span>
     </nav>
 
     <div class="door-article-layout">
@@ -111,7 +111,7 @@
           <div class="door-article-related-list">
             {{ range first 3 $relatedProducts }}
               <p>
-                <a href="{{ index . "url" }}">{{ index . "title" }}</a>
+<a href="{{ partial "site-url.html" (index . "url") }}">{{ index . "title" }}</a>
                 {{ with (partial "clean-copy.html" (dict "text" (index . "summary"))) }}<br><small>{{ . | truncate 120 }}</small>{{ end }}
               </p>
             {{ end }}
@@ -134,14 +134,14 @@
           <section class="door-article-author-card">
             <div class="door-article-author-mark" aria-hidden="true">{{ substr . 0 1 | upper }}</div>
             <h2>{{ . }}</h2>
-            <a class="door-article-button" href="/articles/">View All Articles</a>
+<a class="door-article-button" href="{{ partial "site-url.html" "/articles/" }}">View All Articles</a>
           </section>
         {{ end }}
 
         <section class="door-article-resource-card">
           <h2>Explore the Product Range</h2>
           <p>Materials, finishes, configurations, and project sourcing details.</p>
-          <a href="/products/">View Collection <span aria-hidden="true">→</span></a>
+<a href="{{ partial "site-url.html" "/products/" }}">View Collection <span aria-hidden="true">→</span></a>
         </section>
       </aside>
     </div>

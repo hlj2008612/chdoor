@@ -31,7 +31,7 @@
        crawler, an older browser) the bar still reads against any hero. */ -}}
 <header class="site-header" data-header-state="top">
   <div class="container header-inner">
-    <a class="brand{{ with $logo }} has-logo{{ end }}" href="/" aria-label="{{ $brandName }} — home">
+    <a class="brand{{ with $logo }} has-logo{{ end }}" href="{{ partial "site-url.html" "/" }}" aria-label="{{ $brandName }} — home">
       {{ with $logo }}
         <img class="brand-logo" src="{{ . }}"{{ with $logoSet }} srcset="{{ . }}"{{ end }} alt="{{ $brandName }}" width="{{ $logoWidth }}" height="{{ $logoHeight }}" decoding="async" data-edit-key="logo" data-edit-file="data/visuals_brand.json">
       {{ else }}
@@ -45,10 +45,11 @@
 
     <nav class="nav" id="primary-nav" aria-label="Primary navigation" data-nav>
       {{ range $navigation.main }}
-        {{- $isCurrent := or (eq .url $currentPath) (and (ne .url "/") (hasPrefix $currentPath .url)) -}}
+        {{- $itemUrl := partial "site-url.html" .url -}}
+        {{- $isCurrent := or (eq $itemUrl $currentPath) (and (ne .url "/") (hasPrefix $currentPath $itemUrl)) -}}
         {{- $children := .children | default (slice) -}}
         <div class="nav-item{{ if $children }} has-children{{ end }}">
-          <a href="{{ .url }}"{{ if $isCurrent }} aria-current="page"{{ end }}>{{ .label }}</a>
+          <a href="{{ $itemUrl }}"{{ if $isCurrent }} aria-current="page"{{ end }}>{{ .label }}</a>
           {{- /* The panel is a sibling of the link, inside the same .nav-item, so
                  CSS can open it from `:hover` and `:focus-within` without any
                  JavaScript and without opening every panel at once. Keyboard
@@ -62,7 +63,7 @@
                 {{- range $child := . }}
                   <li>
                     {{- with $child.url -}}
-                      <a href="{{ . }}">{{ $child.label }}</a>
+                      <a href="{{ partial "site-url.html" . }}">{{ $child.label }}</a>
                     {{- else -}}
                       <span class="nav-panel-label">{{ $child.label }}</span>
                     {{- end -}}

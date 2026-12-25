@@ -56,7 +56,7 @@
     <div class="json-grid">
       {{ range $spaces }}
         <article class="json-card has-link application-tile">
-          <a class="json-card-link" href="{{ .url | default "/products/" }}" aria-label="{{ .name }}"></a>
+          <a class="json-card-link" href="{{ partial "site-url.html" (.url | default "/products/") }}" aria-label="{{ .name }}"></a>
           {{ with .image }}
             <div class="json-card-media">
               {{ partial "img.html" (dict "src" . "alt" "" "sizes" "(min-width: 900px) 32vw, 92vw" "ratio" "3/2") }}
@@ -79,8 +79,8 @@
     <h2 class="json-title">Not sure which door fits your space?</h2>
     <p class="json-body">Send the room, the opening size and the finish you have in mind. We will come back with a configuration rather than a catalogue page.</p>
     <div class="json-button-row">
-      <a class="button primary" href="/contact/">Request a Quote</a>
-      <a class="button outline" href="/products/">View Collection</a>
+      <a class="button primary" href="{{ partial "site-url.html" "/contact/" }}">Request a Quote</a>
+      <a class="button outline" href="{{ partial "site-url.html" "/products/" }}">View Collection</a>
     </div>
   </div>
 </section>

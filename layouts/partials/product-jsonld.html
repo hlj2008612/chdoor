@@ -33,7 +33,7 @@
   {{- $orgId := printf "%s#organization" site.Home.Permalink -}}
   {{- /* schema.org wants absolute image URLs; resolve-image returns a
          site-relative path. */ -}}
-  {{- $imgUrl := $img | absURL -}}
+  {{- $imgUrl := partial "site-abs-url.html" $img -}}
   {{- $node := dict
       "@context" "https://schema.org"
       "@type" "Product"

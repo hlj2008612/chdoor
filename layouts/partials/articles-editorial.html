@@ -84,7 +84,7 @@
       <div class="ax-inner">
         <h2 class="ax-band-title" id="ax-stream-heading">Latest</h2>
 
-        <a class="ax-lead" href="{{ index $lead "url" }}">
+<a class="ax-lead" href="{{ partial "site-url.html" (index $lead "url") }}">
           {{- $leadImg := index $lead "displayImage" | default (index $lead "image") -}}
           {{- if and $leadImg (not (in $leadImg "/images/demo/")) }}
             <span class="ax-lead-media">
@@ -101,7 +101,7 @@
           <ol class="ax-rows">
             {{- range $index, $entry := . }}
               <li>
-                <a class="ax-row" href="{{ index $entry "url" }}">
+<a class="ax-row" href="{{ partial "site-url.html" (index $entry "url") }}">
                   <span class="ax-row-num" aria-hidden="true">{{ printf "%02d" (add $index 2) }}</span>
                   <span>
                     <span class="ax-row-title">{{ index $entry "title" }}<span class="ax-arrow" aria-hidden="true"></span></span>
@@ -140,7 +140,7 @@
             {{- $img := index . "displayImage" | default (index . "image") -}}
             {{- if and $img (not (in $img "/images/demo/")) }}
               <li>
-                <a class="ax-plate" href="{{ index . "url" }}">
+<a class="ax-plate" href="{{ partial "site-url.html" (index . "url") }}">
                   <span class="ax-plate-media">
                     {{- partial "img.html" (dict "src" $img "alt" "" "sizes" "(min-width: 1100px) 22vw, (min-width: 640px) 44vw, 92vw" "ratio" "auto") }}
                   </span>
