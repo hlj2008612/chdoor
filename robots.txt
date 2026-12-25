@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /edit/
+Disallow: /visual/
+
+Sitemap: https://hlj2008612.github.io/chdoor/sitemap.xml
