@@ -1,0 +1,48 @@
+{{- /*
+  Resolve an asset path to a processed, cache-friendly URL.
+
+  Content images moved from static/ into assets/ so Hugo can resize and convert
+  them; that means a literal "/images/demo/x.png" in a template no longer maps
+  to a served file. Everything that emits an image URL (markup, CSS custom
+  properties, Open Graph tags) goes through here instead.
+
+  Params:
+    path    "/images/demo/1200-900.png", "images/demo/1200-900.png", or a full URL
+    width   target width in pixels; omit to keep the original dimensions
+    format  "webp" (default), "jpg", "png", or "" to keep the source format
+    quality 1-100, defaults to 82
+
+  Returns the original string unchanged for remote URLs and for any path Hugo
+  cannot resolve, so a bad reference degrades to a broken image rather than
+  breaking the build.
+*/ -}}
+{{- $path := .path | default "" -}}
+{{- $width := .width | default 0 -}}
+{{- $format := .format | default "webp" -}}
+{{- $quality := .quality | default 82 -}}
+{{- $out := $path -}}
+
+{{- $isRemote := or (hasPrefix $path "http://") (hasPrefix $path "https://") (hasPrefix $path "data:") -}}
+{{- if and $path (not $isRemote) -}}
+  {{- $clean := strings.TrimPrefix "/" (strings.TrimPrefix "static/" $path) -}}
+  {{- with resources.Get $clean -}}
+    {{- $res := . -}}
+    {{- /* SVG is a vector: it has no intrinsic pixel width to resize and no
+           bitmap format to convert. Serving its own URL is the whole job. */ -}}
+    {{- if hasSuffix (lower $clean) ".svg" -}}
+      {{- $out = $res.RelPermalink -}}
+    {{- else -}}
+      {{- if gt $width 0 -}}
+        {{- if gt $res.Width $width -}}
+          {{- $res = $res.Resize (printf "%dx %s q%d" $width $format $quality) -}}
+        {{- else if $format -}}
+          {{- $res = $res.Resize (printf "%dx %s q%d" $res.Width $format $quality) -}}
+        {{- end -}}
+      {{- else if $format -}}
+        {{- $res = $res.Resize (printf "%dx %s q%d" $res.Width $format $quality) -}}
+      {{- end -}}
+      {{- $out = $res.RelPermalink -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

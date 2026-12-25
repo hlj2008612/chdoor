@@ -1,0 +1,28 @@
+{{- /*
+  Intrinsic aspect ratio of one image, as "W/H" — or "" when the ratio cannot
+  be known.
+
+  Why this exists: the product-detail gallery styled its stage with a fixed
+  `aspect-ratio: 1.57` and `object-fit: cover`. That is right for a landscape
+  photograph and wrong for a portrait one — a 3:4 product shot put into a 1.57
+  window loses the top and bottom of the door, which is the part a buyer is
+  looking at. The number the browser needs is the file's own, and it is readable
+  at build time because the image resolves through the asset pipeline.
+
+  Returns "" for a remote URL or a path with no pipeline match: an unknown ratio
+  must leave the stylesheet's value in place rather than invent one.
+
+  Params:
+    path   "/uploads/..." (assets-relative) or "https://..."
+*/ -}}
+{{- $src := .path | default "" -}}
+{{- $ratio := "" -}}
+{{- if and $src (not (or (hasPrefix $src "http://") (hasPrefix $src "https://"))) -}}
+  {{- $assetPath := strings.TrimPrefix "/" (strings.TrimPrefix "static/" $src) -}}
+  {{- with resources.Get $assetPath -}}
+    {{- if and (gt .Width 0) (gt .Height 0) -}}
+      {{- $ratio = printf "%d/%d" .Width .Height -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $ratio -}}

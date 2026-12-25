@@ -1,0 +1,35 @@
+{{- /*
+  Decide whether an image path can actually be served, and normalise it.
+
+  Content front matter stores paths like "/uploads/sveltia-content-desk/x.png"
+  or "static/images/demo/y.png". Since content images moved into assets/ for
+  processing, a path is now "real" if Hugo can resolve it as a resource OR if a
+  file still sits under static/ (Sveltia keeps writing uploads there).
+
+  Params:
+    path  the raw front-matter value
+  Returns a dict:
+    src    normalised web path, or "" when nothing backs it
+    asset  the resource name for resources.Get, or ""
+*/ -}}
+{{- $path := .path | default "" -}}
+{{- $src := $path -}}
+{{- if hasPrefix $src "static/" -}}{{- $src = strings.TrimPrefix "static" $src -}}{{- end -}}
+{{- if and $src (not (or (hasPrefix $src "/") (hasPrefix $src "http://") (hasPrefix $src "https://") (hasPrefix $src "data:"))) -}}
+  {{- $src = printf "/%s" $src -}}
+{{- end -}}
+
+{{- $asset := "" -}}
+{{- $resolved := "" -}}
+{{- if or (hasPrefix $src "http://") (hasPrefix $src "https://") (hasPrefix $src "data:") -}}
+  {{- $resolved = $src -}}
+{{- else if $src -}}
+  {{- $clean := strings.TrimPrefix "/" $src -}}
+  {{- if resources.Get $clean -}}
+    {{- $asset = $clean -}}
+    {{- $resolved = $src -}}
+  {{- else if fileExists (printf "static%s" $src) -}}
+    {{- $resolved = $src -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "src" $resolved "asset" $asset) -}}

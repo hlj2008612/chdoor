@@ -1,0 +1,47 @@
+{{- /*
+  The first portrait photograph a record actually declares, or the caller's
+  fallback when it has none.
+
+  Why this exists: a category tile and a product card in a 3/4 grid both need a
+  portrait source. Records carry up to five photographs — hero, overview,
+  dimension, performance, material — and only the hero is guaranteed. Aurora
+  Slim Frame's hero is a 2048x1152 room scene while its overview image is a
+  1330x1773 door; picking "the image" gives the tile a landscape crop and lands
+  it at half the height of the tiles beside it.
+
+  Candidates are tried in the order the detail page itself presents them, and a
+  path only counts when it resolves (static/ or assets/) and its measured height
+  is at least its width. Nothing is invented: a record with five landscape
+  photographs returns the fallback and the caller lets that row differ.
+
+  Params:
+    page      the record Page
+    fallback  path to return when no portrait photograph exists
+*/ -}}
+{{- $page := .page -}}
+{{- $out := .fallback | default "" -}}
+{{- with $page -}}
+  {{- $candidates := slice
+    (.Params.image | default "")
+    (.Params.overviewImage | default "")
+    (.Params.dimensionImage | default "")
+    (.Params.performanceImage | default "")
+    (.Params.materialImage | default "")
+  -}}
+  {{- $found := false -}}
+  {{- range $candidates -}}
+    {{- if and (not $found) . -}}
+      {{- $src := . -}}
+      {{- if not (or (hasPrefix $src "http://") (hasPrefix $src "https://")) -}}
+        {{- if not (hasPrefix $src "/") -}}{{- $src = printf "/%s" $src -}}{{- end -}}
+        {{- $assetPath := strings.TrimPrefix "/" (strings.TrimPrefix "static/" $src) -}}
+        {{- $exists := or (fileExists (printf "static%s" $src)) (resources.Get $assetPath) -}}
+        {{- if and $exists (partial "is-portrait.html" (dict "path" $src)) -}}
+          {{- $out = $src -}}
+          {{- $found = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

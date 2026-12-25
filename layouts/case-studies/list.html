@@ -1,0 +1,10 @@
+{{ define "main" }}
+{{- $includePreviewDrafts := eq (getenv "HUGO_SVELTIA_PREVIEW_INCLUDE_DRAFTS") "true" -}}
+{{- $markdownCaseItems := partial "_markdown-list-items.html" (dict "Page" . "kind" "case" "includeDrafts" $includePreviewDrafts) -}}
+{{- /* Unconditional, for the same reason as layouts/articles/list.html: an
+       empty override means "no real cases", and the section is then dropped
+       rather than falling back to the hand-written demo cards in
+       data/page_modules.yaml. */ -}}
+{{- $itemOverrides := dict "case-grid" $markdownCaseItems "featured-cases" (first 2 $markdownCaseItems) -}}
+{{ partial "page-modules.html" (dict "pageType" "case-list" "Page" . "itemOverrides" $itemOverrides) }}
+{{ end }}

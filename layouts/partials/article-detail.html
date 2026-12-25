@@ -1,0 +1,151 @@
+{{- $title := .Title -}}
+{{- $description := partial "clean-copy.html" (dict "text" (.Params.description | default "")) -}}
+{{- $category := .Params.category | default "" -}}
+{{- $author := .Params.author | default "" -}}
+
+{{- $heroResolved := partial "resolve-image.html" (dict "path" (.Params.image | default "")) -}}
+{{- $heroImage := $heroResolved.src -}}
+
+{{- /* Body copy is whatever the editor approved in Markdown. This template
+       used to hardcode seven scaffold sections whose text was literally
+       "Pending source approval." / "Editorial copy pending approval." —
+       instructions to a human editor that were being published as the
+       article. If there is no approved body, the page renders the header and
+       nothing else rather than a page full of editorial TODOs.
+
+       Two authoring channels exist and both must reach the page:
+         1. the Markdown body of the file → Hugo's `.Content`
+         2. a `body` front-matter field → what the Sveltia `正文` / `Rich Text`
+            widget actually writes (config/contentops/sveltia.yml:242,265,446,612)
+       Only `.Content` used to be rendered, so an editor typing into the CMS
+       body box published a blank article. `.Content` stays first because a
+       real Markdown body is the richer source; `body` is the fallback. */ -}}
+{{- $bodyHTML := partial "clean-html.html" (dict "html" (.Content | string)) -}}
+{{- if not $bodyHTML -}}
+  {{- with .Params.body -}}
+    {{- $bodyHTML = partial "clean-html.html" (dict "html" (printf "%v" . | markdownify | string)) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Reading time is only meaningful for a body that exists. Hugo computes
+       "1 min read" from any non-empty file, so an article whose entire body is
+       an internal note advertised a one-minute read of nothing. */ -}}
+{{- $readingTime := "" -}}
+{{- if $bodyHTML -}}{{- $readingTime = printf "%d min read" .ReadingTime -}}{{- end -}}
+
+{{- /* A table of contents is built from the approved body's h2 headings. The
+       old version listed seven fixed anchors, several of which pointed at
+       sections that did not exist. */ -}}
+{{- $sections := slice -}}
+{{- $n := 0 -}}
+{{- range findRE `(?s)<h2\b[^>]*>.*?</h2>` $bodyHTML -}}
+  {{- $n = add $n 1 -}}
+  {{- /* Goldmark already gives every heading an id (including -1, -2 suffixes
+         for repeated titles). Read that id: re-slugifying the visible label
+         can diverge on typographic quotes and produces duplicate attributes. */ -}}
+  {{- $label := replaceRE `(?s)<[^>]+>` "" . | htmlUnescape | plainify | strings.TrimSpace -}}
+  {{- $id := "" -}}
+  {{- with findRESubmatch `<h2\b[^>]*\bid="([^"]+)"[^>]*>` . 1 -}}
+    {{- $id = index (index . 0) 1 -}}
+  {{- end -}}
+  {{- if and $label $id -}}
+    {{- $sections = $sections | append (dict "id" $id "number" (printf "%02d" $n) "title" $label) -}}
+  {{- end -}}
+{{- end -}}
+
+<article class="door-article-detail">
+  <div class="door-article-container">
+    <nav class="door-article-breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span><a href="/articles/">Articles</a><span aria-hidden="true">/</span><span aria-current="page">{{ $title }}</span>
+    </nav>
+
+    <div class="door-article-layout">
+      <div class="door-article-main">
+        <header class="door-article-header">
+          {{ with $category }}<p class="door-article-category">{{ . }}</p>{{ end }}
+          <h1>{{ $title }}</h1>
+          {{ with $description }}<p class="door-article-description">{{ . }}</p>{{ end }}
+          <div class="door-article-meta" aria-label="Article metadata">
+            {{ with .Date }}<span><time datetime="{{ .Format "2006-01-02" }}">{{ .Format "Jan 2, 2006" }}</time></span>{{ end }}
+            {{ with $author }}<span>By {{ . }}</span>{{ end }}
+            {{ with $readingTime }}<span>{{ . }}</span>{{ end }}
+          </div>
+        </header>
+
+        {{ with $heroImage }}
+          <figure class="door-article-hero-media">
+            {{ partial "img.html" (dict "src" . "alt" ($.Params.imageAlt | default $title) "sizes" "(min-width: 1000px) 62vw, 94vw" "loading" "eager" "fetchpriority" "high" "ratio" "16/9") }}
+          </figure>
+        {{ end }}
+
+        {{ with $bodyHTML }}
+          <div class="door-article-richtext">{{ . | safeHTML }}</div>
+        {{ end }}
+
+        {{ partial "faq.html" . }}
+
+        {{- $relatedArticles := first 3 (where (where site.RegularPages "Section" "articles") "Permalink" "!=" .Permalink) -}}
+        {{- if gt (len $relatedArticles) 0 }}
+        <section class="door-article-related">
+          <h2>Related Articles</h2>
+          <div class="door-article-related-list">
+            {{ range $relatedArticles }}
+              <p>
+                <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+                {{ with (partial "clean-copy.html" (dict "text" .Params.description)) }}<br><small>{{ . | truncate 120 }}</small>{{ end }}
+              </p>
+            {{ end }}
+          </div>
+        </section>
+        {{- end }}
+
+        {{- /* The articles collection declares `relatedProducts`, and this template
+               rendered no products at all, so the pick had nowhere to land. Shown
+               only when the editor picked something: unlike the related-articles
+               list above there is no "first three of the section" behaviour to
+               fall back to, because an article does not imply a product. */ -}}
+        {{- $relatedProducts := partial "related-items.html" (dict "Page" . "key" "relatedProducts" "section" "products" "kind" "product" "includeDrafts" (eq (getenv "HUGO_SVELTIA_PREVIEW_INCLUDE_DRAFTS") "true")) -}}
+        {{- if gt (len $relatedProducts) 0 }}
+        <section class="door-article-related">
+          <h2>Products Mentioned</h2>
+          <div class="door-article-related-list">
+            {{ range first 3 $relatedProducts }}
+              <p>
+                <a href="{{ index . "url" }}">{{ index . "title" }}</a>
+                {{ with (partial "clean-copy.html" (dict "text" (index . "summary"))) }}<br><small>{{ . | truncate 120 }}</small>{{ end }}
+              </p>
+            {{ end }}
+          </div>
+        </section>
+        {{- end }}
+      </div>
+
+      <aside class="door-article-sidebar">
+        {{ if gt (len $sections) 0 }}
+          <nav class="door-article-toc" aria-label="On this page">
+            <h2>On This Page</h2>
+            {{ range $sections }}
+              <a href="#{{ index . "id" }}"><span>{{ index . "number" }}</span>{{ index . "title" }}</a>
+            {{ end }}
+          </nav>
+        {{ end }}
+
+        {{ with $author }}
+          <section class="door-article-author-card">
+            <div class="door-article-author-mark" aria-hidden="true">{{ substr . 0 1 | upper }}</div>
+            <h2>{{ . }}</h2>
+            <a class="door-article-button" href="/articles/">View All Articles</a>
+          </section>
+        {{ end }}
+
+        <section class="door-article-resource-card">
+          <h2>Explore the Product Range</h2>
+          <p>Materials, finishes, configurations, and project sourcing details.</p>
+          <a href="/products/">View Collection <span aria-hidden="true">→</span></a>
+        </section>
+      </aside>
+    </div>
+  </div>
+  {{ partial "geo-jsonld.html" . }}
+  {{- partial "breadcrumb-jsonld.html" (dict "Page" . "pre" (slice (dict "url" "/articles/" "name" "Articles"))) -}}
+</article>

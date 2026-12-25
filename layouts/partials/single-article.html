@@ -1,0 +1,41 @@
+{{- /*
+  DEC-5 single-article scaffolding.
+  Used by:
+    - layouts/_default/single.html (default single pages)
+    - layouts/products/single.html
+    - layouts/articles/single.html
+    - layouts/case-studies/single.html
+
+  Renders the standard article layout:
+    breadcrumbs -> eyebrow -> title -> description ->
+    featured-image -> .Content -> article-components (DEC-5) -> faq ->
+    inquiry-ready side panel
+*/ -}}
+<article>
+  <header class="page-hero compact">
+    <div class="container">
+      {{ partial "breadcrumbs.html" . }}
+      <p class="eyebrow">{{ .Section }}</p>
+      <h1>{{ .Title }}</h1>
+      {{ with (partial "clean-copy.html" (dict "text" (.Params.description | default ""))) }}<p>{{ . }}</p>{{ end }}
+    </div>
+  </header>
+  <div class="container article-layout">
+    <div class="prose">
+      {{ partial "featured-image.html" . }}
+      {{ with (partial "clean-html.html" (dict "html" (.Content | string))) }}{{ . | safeHTML }}{{ end }}
+      {{- if or (eq .Section "products") (eq .Section "articles") (eq .Section "case-studies") -}}
+        {{ partial "article-components.html" . }}
+      {{- end -}}
+      {{ partial "faq.html" . }}
+    </div>
+    <aside class="side-panel">
+      <span class="footer-heading">Inquiry Ready</span>
+      <p>Need product details? Send us the specifications you are working to and we will follow up.</p>
+      <a class="button primary" href="/contact/">Contact Us</a>
+    </aside>
+  </div>
+</article>
+{{- if .Params.geo -}}
+  {{ partial "geo-jsonld.html" . }}
+{{- end -}}

@@ -1,0 +1,41 @@
+{{- /* Resolve a button destination, or return "" when the button should not be
+       rendered at all.
+
+       A button whose target is the page the visitor is already on is a dead
+       control: clicking it reloads the page and nothing appears to happen. The
+       design export wrote every call-to-action as `/contact/`, so on /contact/
+       itself six buttons — "Get a Quote", "GET DIRECTIONS", "REQUEST CATALOG",
+       "BOOK CONSULTATION", "SEND INQUIRY" — all pointed at the current page, and
+       on /products/ the hero's "View Products" pointed at /products/.
+
+       Resolving them all to an in-page jump would be wrong as well: a button
+       labelled "GET DIRECTIONS" that scrolls to an inquiry form is a different
+       lie from a button that does nothing. So the label decides. A call to
+       action that means "talk to us" (quote, inquiry, consultation, contact,
+       message) becomes an anchor to this page's own form; anything else is
+       dropped, because inventing a destination would be worse than removing the
+       control. */ -}}
+{{- $url := .url | default "" -}}
+{{- $currentPath := .currentPath | default "" -}}
+{{- $samePageAnchor := .samePageAnchor | default "" -}}
+{{- $label := .label | default "" -}}
+{{- $resolved := $url -}}
+{{- if and $url $currentPath (eq $url $currentPath) -}}
+  {{- $resolved = "" -}}
+  {{- if and $samePageAnchor (findRE `(?i)quote|inquir|consult|contact|message|enquir` $label) -}}
+    {{- $resolved = printf "#%s" $samePageAnchor -}}
+  {{- end -}}
+{{- end -}}
+{{- /* A destination this build never emitted is the same dead control as a
+       self-link: the button renders, looks active, and 404s. The data file
+       still carries authored links to product pages that are held back as
+       drafts, so the check is not hypothetical. Dropping the button is the
+       honest outcome — inventing a substitute destination would put the
+       visitor on a page the label does not describe. */ -}}
+{{- with $resolved -}}
+  {{- if and (hasPrefix . "/") (not (hasPrefix . "//")) -}}
+    {{- $path := index (split (index (split . "#") 0) "?") 0 -}}
+    {{- if and $path (not (site.GetPage $path)) -}}{{- $resolved = "" -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $resolved -}}

@@ -1,0 +1,55 @@
+{{- /*
+  可见 FAQ 区块（GEO 核心：AI 引擎引用可见的问答内容，而不只是 JSON-LD）。
+  数据来源：页面 front matter 的 geo.questions（{question, answer} 数组）或 faq 数组。
+
+  这个 partial 曾经自带一个 <style> 块来画自己的边框和内边距。那意味着：
+    - 任何页面一旦配置了 faq: 或 geo.questions，构建就会产出内联 <style>，
+      直接触发 site rules 里的 "no inline style" 守卫（该守卫为安全策略服务，
+      见 static/_headers 的 CSP 说明）；
+    - 这七条规则没有深色模式、没有令牌、字号写死 1.02rem，与设计系统脱节。
+  样式已全部搬进 assets/css/site.css 的 `.json-faq-*` 段（那里的手风琴用
+  <details>/<summary>，无 JS 可用、可被读屏器正确朗读），本文件只输出语义结构。
+*/ -}}
+{{- $qs := slice -}}
+{{- with .Params.geo -}}
+  {{- with .questions -}}
+    {{- range . -}}
+      {{- if reflect.IsMap . -}}
+        {{- $q := index . "question" | default "" -}}
+        {{- $a := index . "answer" | default "" -}}
+        {{- if and $q $a -}}{{- $qs = $qs | append (dict "question" $q "answer" $a) -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- with .Params.faq -}}
+  {{- range . -}}
+    {{- if reflect.IsMap . -}}
+      {{- $q := index . "question" | default index . "q" | default "" -}}
+      {{- $a := index . "answer" | default index . "a" | default "" -}}
+      {{- if and $q $a -}}{{- $qs = $qs | append (dict "question" $q "answer" $a) -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if gt (len $qs) 0 -}}
+<section class="json-module module-faq is-quiet" aria-labelledby="door-faq-heading" data-section="door-faq">
+  <div class="json-module-inner">
+    <div class="json-section-head">
+      <h2 class="json-title" id="door-faq-heading">Frequently Asked Questions</h2>
+    </div>
+    <div class="json-faq-list">
+      {{- range $qs }}
+      <details class="json-faq-item">
+        <summary>
+          <span class="json-faq-question">{{ .question }}</span>
+          <span class="json-faq-marker" aria-hidden="true"></span>
+        </summary>
+        <div class="json-faq-answer">
+          <p>{{ .answer }}</p>
+        </div>
+      </details>
+      {{- end }}
+    </div>
+  </div>
+</section>
+{{- end -}}

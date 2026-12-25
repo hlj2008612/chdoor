@@ -1,0 +1,514 @@
+/* ==========================================================================
+   Europe PDP — plate (the stage) and editorial (the spread)
+   --------------------------------------------------------------------------
+   Loaded only when the URL carries ?layout=plate or ?layout=editorial, so a
+   visitor never downloads a layout that is not being reviewed.
+
+   Both share assets/css/europe-pdp.css for the shell, the micro-label, the
+   caption, the meta rows and the buttons. Only the arrangement differs.
+
+   baseof.html appends this sheet only on product detail pages, so the homepage
+   and the collection never pay for it. Which of the two arrangements is active
+   is decided by `data-variant` on the article, which assets/js/pdp-variant.js
+   sets from ?layout= — the CSS for both is present on a product page either
+   way, but neither renders until the attribute says so.
+
+   Neither arrangement crops the product photograph. That was the failure of
+   the version the owner rejected: `.pdp-hero-media img` carried
+   `height: clamp(400px, 60svh, 680px)` with `object-fit: cover`, so a 1330x1773
+   portrait door was cut to a 1440x540 band and 72% of it disappeared.
+
+   This sheet does not load by itself: baseof.html appends it after
+   europe-pdp.css, and only when the page is a product detail page. The rules
+   below are all scoped to `[data-variant="plate"]` or
+   `[data-variant="editorial"]`, so on the default (catalogue) rendering not a
+   single declaration here matches.
+   ========================================================================== */
+
+@layer tokens, base, layout, components, utilities;
+
+/* ==========================================================================
+   plate — the stage
+   --------------------------------------------------------------------------
+   The door stands on an ink field at its own proportions, uncropped, right of
+   centre with its right edge 72px from the frame. The type sits in the left
+   46% of the same field. One full-height band, then the photographs and prose
+   read as a catalogue underneath on paper.
+
+   This is the most dramatic of the three and the most fragile: on an ink field
+   a single photograph carries the whole first screen, so it only works when the
+   record's hero is a portrait door. aurora-slim-frame-door's hero is 16:9 and
+   would land as a wide letterbox in the same frame — hence catalogue as the
+   default and this as a choice.
+   ========================================================================== */
+@layer layout {
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero {
+    position: relative;
+    background: var(--ink-900);
+    color: var(--paper-100);
+    overflow: hidden;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero-inner {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    align-items: center;
+    gap: clamp(24px, 4vw, 56px);
+    /* A floor, not a fixed height. One of the seven records (aurora-slim) has a
+       16:9 hero, and a fixed 792px band left it standing in 500px of empty ink —
+       the stage looked unfinished rather than composed. With a 560px floor the
+       portrait records still fill the band on their own height (a 3:4 plate at
+       534px wide is 677px tall, so the band lands near 880px) while a landscape
+       plate gets a band that fits it. */
+    min-height: min(560px, 78svh);
+    padding-block: clamp(48px, 6vw, 88px);
+  }
+
+  /* Type on the left 46%, the plate on the right 54% with its right edge on the
+     measure. Placed explicitly rather than by source order: the figure comes
+     first in the DOM (so the photograph is the first thing a screen reader and a
+     slow connection meet), and auto-placement would then have put the plate in
+     column 1 and the headline to its right — the opposite of the arrangement. */
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero-copy {
+    display: grid;
+    grid-column: 1;
+    grid-row: 1;
+    align-content: center;
+    gap: clamp(16px, 2vw, 26px);
+    padding-right: clamp(0px, 3vw, 40px);
+  }
+
+  /* The plate. `contain`, never `cover`: the whole door is the subject, so a
+     crop of it is a failure even when the crop is flattering.
+
+     Sized by both a width and a height ceiling so it works for both shapes the
+     collection actually holds: a 3:4 portrait lands at 525x700, a 16:9 landscape
+     at 720x405. `width: auto` plus the inline aspect-ratio img.html writes means
+     the file's own proportions drive the box — the stylesheet never imposes one. */
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero-media {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    width: 100%;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero-media img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    max-height: min(700px, 74svh);
+    height: auto;
+    object-fit: contain;
+  }
+
+  /* The caption sits under the plate, right-aligned with it, so the photograph
+     and its sentence read as one block rather than the caption drifting to the
+     left edge of the column. */
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero-media .pdp-figcaption {
+    align-self: flex-end;
+    text-align: right;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .pdp-figcaption {
+    color: rgba(246, 244, 239, 0.56);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-detail-inner,
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-note-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: clamp(20px, 3vw, 48px);
+    padding-block: clamp(44px, 5.4vw, 80px);
+    border-bottom: 1px solid var(--line-hair);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-detail-media {
+    margin: 0;
+    grid-column: 2;
+    max-width: 520px;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-note-body {
+    max-width: 62ch;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-material {
+    background: var(--ink-900);
+    color: var(--paper-100);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-material-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(24px, 4vw, 56px);
+    align-items: center;
+    padding-block: clamp(48px, 6vw, 88px);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-material-media {
+    margin: 0;
+  }
+}
+
+@layer components {
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .pdp-eyebrow {
+    color: rgba(246, 244, 239, 0.68);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .pdp-eyebrow::before {
+    background: rgba(246, 244, 239, 0.5);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero h1 {
+    margin: 0;
+    color: var(--paper-100);
+    font-family: var(--font-display-atelier);
+    font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
+    font-weight: 400;
+    letter-spacing: -0.008em;
+    line-height: 1;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .pdp-lede {
+    color: rgba(246, 244, 239, 0.74);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .pdp-meta {
+    border-top-color: rgba(246, 244, 239, 0.16);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .pdp-meta > div {
+    border-bottom-color: rgba(246, 244, 239, 0.16);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .pdp-meta dt {
+    color: rgba(246, 244, 239, 0.56);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .pdp-meta dd {
+    color: var(--paper-100);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .door-product-button {
+    border-color: rgba(246, 244, 239, 0.5);
+    background: transparent;
+    color: var(--paper-100);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .door-product-button-primary {
+    border-color: var(--paper-100);
+    background: var(--paper-100);
+    color: var(--ink-900);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .door-product-button:hover {
+    border-color: var(--paper-100);
+    background: rgba(246, 244, 239, 0.12);
+    color: var(--paper-100);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero .door-product-button-primary:hover {
+    background: transparent;
+    color: var(--paper-100);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-material .pdp-label,
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-material-note {
+    color: rgba(246, 244, 239, 0.6);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-material-title {
+    margin: 0 0 10px;
+    color: var(--paper-100);
+    font-family: var(--font-display-atelier);
+    font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+    font-weight: 400;
+    letter-spacing: -0.008em;
+    line-height: 1.05;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-material-fine {
+    margin: 12px 0 0;
+    max-width: 48ch;
+    color: rgba(246, 244, 239, 0.5);
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-detail-media.is-crop {
+    max-width: 420px;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="plate"] .pdp-detail-media.is-crop img {
+    aspect-ratio: 1 / 1 !important;
+    object-fit: cover;
+    object-position: 62% 46%;
+  }
+}
+
+@layer layout {
+  @media (max-width: 900px) {
+    .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero-inner,
+    .door-product-reference-shell .pdp[data-variant="plate"] .pdp-detail-inner,
+    .door-product-reference-shell .pdp[data-variant="plate"] .pdp-note-inner,
+    .door-product-reference-shell .pdp[data-variant="plate"] .pdp-material-inner {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+      min-height: 0;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="plate"] .pdp-hero-media {
+      order: -1;
+      justify-self: stretch;
+      max-width: 100%;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="plate"] .pdp-detail-media,
+    .door-product-reference-shell .pdp[data-variant="plate"] .pdp-material-media {
+      grid-column: 1;
+      max-width: 100%;
+    }
+  }
+}
+
+/* ==========================================================================
+   editorial — the spread
+   --------------------------------------------------------------------------
+   A 200px margin column, a plate that bleeds off the right edge, prose read as
+   an article. The most restrained and the most "print" of the three.
+
+   Its weakness is on the record: four of seven products carry no prose, so a
+   spread built on article measure collapses to a headline and one plate. It is
+   offered because on the three records that do have writing it is the best of
+   the three, and the owner asked to see the options rather than a verdict.
+   ========================================================================== */
+@layer layout {
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-shell {
+    width: min(1240px, 100% - 40px);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 40vw);
+    gap: clamp(24px, 3vw, 72px);
+    align-items: start;
+    padding-block: clamp(32px, 4.4vw, 64px) clamp(48px, 6vw, 88px);
+    border-bottom: 1px solid var(--line-hair);
+  }
+
+  /* The copy is ONE grid item holding its own 200px margin column.
+     This is not decoration: a first attempt put the eyebrow, headline, lede,
+     meta and actions in four separate outer rows with the plate spanning all
+     four, and CSS Grid sizes a spanning item's rows by distributing its height
+     across them — so a 800px plate forced every row to ~200px and the page grew
+     three unexplained gaps between the lede and the meta rows. Making the copy a
+     single item means the outer grid has exactly one row, the plate sits beside
+     the type instead of inside its row sizing, and the margin column is a
+     two-column grid the copy owns. */
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+    align-items: start;
+    gap: 0 clamp(24px, 3vw, 72px);
+    /* Placed explicitly: the plate comes first in the DOM and is pinned to
+       column 2, so without a row the copy auto-places into a second row and the
+       whole band grows by the height of the plate. */
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > .pdp-eyebrow {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > h1 {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > .pdp-lede {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: clamp(16px, 2vw, 28px);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > .pdp-meta {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: clamp(20px, 2.4vw, 32px);
+    max-width: 100%;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > .pdp-hero-actions {
+    grid-column: 2;
+    grid-row: 4;
+    margin-top: clamp(20px, 2.4vw, 32px);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-media {
+    grid-column: 2;
+    margin: 0;
+    align-self: start;
+    /* Bleeds off the right edge of the measure, the way a magazine lets a plate
+       run past the type block. The frame clips it, not the photograph. */
+    margin-right: calc(-1 * max(20px, (100vw - 1240px) / 2));
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-detail-inner,
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-note-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 40vw);
+    gap: clamp(24px, 3vw, 72px);
+    padding-block: clamp(48px, 6vw, 88px);
+    border-bottom: 1px solid var(--line-hair);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-detail-media {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+    margin-right: calc(-1 * max(20px, (100vw - 1240px) / 2));
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-note-body {
+    grid-column: 2;
+    grid-row: 1;
+    max-width: 66ch;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 40vw);
+    gap: clamp(24px, 3vw, 72px);
+    align-items: start;
+    padding-block: clamp(48px, 6vw, 88px);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-inner > .pdp-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-copy {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-media {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+    margin-right: calc(-1 * max(20px, (100vw - 1240px) / 2));
+  }
+}
+
+@layer components {
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero h1 {
+    margin: 0;
+    max-width: 18ch;
+    color: var(--ink-900);
+    font-family: var(--font-display-atelier);
+    font-size: clamp(2.25rem, 1.5rem + 2.6vw, 3.875rem);
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1;
+    text-wrap: balance;
+  }
+
+  /* Article measure: 16px at 1.72 with a little positive tracking, which is
+     what the report measured on Lualdi and VOLA for running text. */
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-note-body p,
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-richtext p {
+    letter-spacing: 0.01em;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-title {
+    margin: 0 0 10px;
+    color: var(--ink-900);
+    font-family: var(--font-display-atelier);
+    font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.05;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-note {
+    margin: 0;
+    color: var(--ink-500);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-fine {
+    margin: 12px 0 0;
+    max-width: 46ch;
+    color: var(--ink-400);
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+}
+
+@layer layout {
+  @media (max-width: 1080px) {
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-inner,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-detail-inner,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-note-inner,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-inner {
+      grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+    }
+
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-media,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-detail-media,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-media {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      margin-right: 0;
+      margin-top: 24px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-inner,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-detail-inner,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-note-inner,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-inner {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy {
+      display: grid;
+      gap: 18px;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > .pdp-eyebrow,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > h1,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > .pdp-lede,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > .pdp-meta,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-copy > .pdp-hero-actions {
+      grid-column: 1;
+      grid-row: auto;
+      margin-top: 0;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-hero-media {
+      grid-column: 1;
+      grid-row: auto;
+      order: -1;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-detail-media,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-note-body,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-inner > .pdp-label,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-copy,
+    .door-product-reference-shell .pdp[data-variant="editorial"] .pdp-material-media {
+      grid-column: 1;
+      grid-row: auto;
+    }
+  }
+}

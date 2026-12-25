@@ -1,0 +1,22 @@
+{{ define "main" }}
+{{- $includePreviewDrafts := eq (getenv "HUGO_SVELTIA_PREVIEW_INCLUDE_DRAFTS") "true" -}}
+{{- /* The homepage category mosaic is derived from the products that actually
+       exist, the same way /products/ is. The data file ships six tiles — "Carbon
+       Crystal Door", "Interior Door Series", "Hidden Frame Door", "Door
+       Accessories", "Wall Panel Door", "Wood Grain Door" — and all six point at
+       /products/ with no filter, so the mosaic advertised six categories the
+       catalogue does not have. Its own factsNeedVerification note says the names
+       came from a reference image. A tile that says "Door Accessories" and opens
+       the door catalogue is a claim about the product range.
+
+       The source has to be the same one /products/ uses — the product pages, not
+       the data file's demo grid — or the two lists disagree and the homepage
+       links to categories the catalogue cannot show. */ -}}
+{{- $homeCategories := slice -}}
+{{- with site.GetPage "/products" -}}
+  {{- $productItems := partial "_markdown-list-items.html" (dict "Page" . "kind" "product" "includeDrafts" $includePreviewDrafts) -}}
+  {{- $homeCategories = partial "product-category-list.html" (dict "items" $productItems) -}}
+{{- end -}}
+{{- $itemOverrides := dict "home-product-categories" $homeCategories -}}
+{{ partial "page-modules.html" (dict "pageType" "home" "Page" . "itemOverrides" $itemOverrides) }}
+{{ end }}

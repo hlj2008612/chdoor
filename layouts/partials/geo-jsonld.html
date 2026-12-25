@@ -1,0 +1,85 @@
+{{- /*
+  SVELTIA-26.2.1 GEO JSON-LD Output (door site copy).
+  Canonical GEO contract:
+    - questions: array of { question, answer }
+    - evidence: array of { step, text? }
+  Legacy compatibility:
+    - string questions are ignored for FAQPage so no fake answer is generated
+    - string evidence becomes a HowToStep name
+*/ -}}
+{{- $geo := .Params.geo -}}
+{{- if $geo -}}
+{{- $intent := "" -}}
+{{- if isset $geo "intent" -}}{{- $intent = index $geo "intent" -}}{{- end -}}
+{{- $summary := "" -}}
+{{- if isset $geo "summary" -}}{{- $summary = index $geo "summary" -}}{{- end -}}
+{{- $questions := slice -}}
+{{- if isset $geo "questions" -}}{{- $questions = index $geo "questions" -}}{{- end -}}
+{{- $evidence := slice -}}
+{{- if isset $geo "evidence" -}}{{- $evidence = index $geo "evidence" -}}{{- end -}}
+{{- $baseType := "Article" -}}
+{{- if eq $intent "commercial-investigation" -}}{{- $baseType = "Product" -}}{{- end -}}
+{{- if eq $intent "transactional" -}}{{- $baseType = "Offer" -}}{{- end -}}
+{{- $url := .Permalink -}}
+{{- $headline := $summary -}}
+{{- if not $headline -}}{{- $headline = .Title -}}{{- end -}}
+{{- $nodes := slice -}}
+{{- $base := dict
+    "@context" "https://schema.org"
+    "@type" $baseType
+    "headline" $headline
+    "description" $summary
+    "url" $url
+-}}
+{{- if .Date -}}
+  {{- $base = merge $base (dict "datePublished" (.Date.Format "2006-01-02T15:04:05Z07:00")) -}}
+{{- end -}}
+{{- $nodes = $nodes | append $base -}}
+{{- if gt (len $questions) 0 -}}
+  {{- $faqItems := slice -}}
+  {{- range $questions -}}
+    {{- if reflect.IsMap . -}}
+      {{- $question := index . "question" | default "" -}}
+      {{- $answer := index . "answer" | default "" -}}
+      {{- if and $question $answer -}}
+        {{- $faqItems = $faqItems | append (dict "@type" "Question" "name" $question "acceptedAnswer" (dict "@type" "Answer" "text" $answer)) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if gt (len $faqItems) 0 -}}
+    {{- $nodes = $nodes | append (dict "@context" "https://schema.org" "@type" "FAQPage" "mainEntity" $faqItems) -}}
+  {{- end -}}
+{{- end -}}
+{{- if gt (len $evidence) 0 -}}
+  {{- $steps := slice -}}
+  {{- range $evidence -}}
+    {{- $stepName := "" -}}
+    {{- $stepText := "" -}}
+    {{- if reflect.IsMap . -}}
+      {{- $stepName = index . "step" | default "" -}}
+      {{- $stepText = index . "text" | default "" -}}
+    {{- else if reflect.IsString . -}}
+      {{- $stepName = . -}}
+    {{- end -}}
+    {{- if $stepName -}}
+      {{- $step := dict "@type" "HowToStep" "name" $stepName -}}
+      {{- if $stepText -}}
+        {{- $step = merge $step (dict "text" $stepText) -}}
+      {{- end -}}
+      {{- $steps = $steps | append $step -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if gt (len $steps) 0 -}}
+    {{- $nodes = $nodes | append (dict "@context" "https://schema.org" "@type" "HowTo" "step" $steps) -}}
+  {{- end -}}
+{{- end -}}
+<script type="application/ld+json">
+{{- if eq (len $nodes) 1 -}}
+  {{- $node := index $nodes 0 -}}
+  {{- $node | jsonify | safeJS -}}
+{{- else -}}
+  {{- $graph := dict "@context" "https://schema.org" "@graph" $nodes -}}
+  {{- $graph | jsonify | safeJS -}}
+{{- end -}}
+</script>
+{{- end -}}

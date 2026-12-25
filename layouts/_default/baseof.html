@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="{{ .Site.Language.Locale | default "en-US" }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{- /* SEO head：标题/描述优先级 = 页面 front matter > data/seo.yaml > hugo.yaml params */ -}}
+    {{- $seo := hugo.Data.seo | default dict -}}
+    {{- $brand := (hugo.Data.site | default dict).brand | default dict -}}
+    {{- /* An editor may supply an SEO-specific title in the CMS (`seoTitle`).
+           It outranks the page title for the <title> tag, Open Graph and
+           Twitter, but NOT for the on-page <h1>, which stays the visible title. */ -}}
+    {{- $seoTitle := partial "clean-copy.html" (dict "text" (.Params.seoTitle | default "")) -}}
+    {{- /* The home title already carries the brand and tagline. Repeating the
+           full SEO title on every child produced 90–110 character titles such
+           as "Online Support | Carbon Crystal Door - Interior Door Design,
+           Products & Projects", which search snippets truncate. Child pages use
+           the short configured brand; the home keeps the descriptive SEO title.
+           An editor-supplied seoTitle still wins verbatim. */ -}}
+    {{- $brandName := $brand.name | default .Site.Title -}}
+    {{- $pageTitle := printf "%s | %s" .Title $brandName -}}
+    {{- if .IsHome -}}{{- $pageTitle = $seo.title | default .Site.Title -}}{{- end -}}
+    {{- with $seoTitle -}}{{- $pageTitle = . -}}{{- end -}}
+    <title>{{ $pageTitle }}</title>
+    {{- /* Description priority: seoDescription (editor, CMS) > description > seo.yaml > site params. */ -}}
+    {{- $pageDesc := .Params.seoDescription | default .Params.description | default $seo.description | default .Site.Params.description -}}
+    {{- /* Never publish an internal note as the meta description. Several
+           imported records carry "TODO:verify product description
+           placeholder" or "Design reproduction preview for the Door product
+           detail page" verbatim; publishing that as the search snippet is
+           worse than having no snippet at all, so it falls back to the site
+           description. The marker list is shared with clean-copy.html so the
+           two can never drift apart again. */ -}}
+    {{- if not (partial "clean-copy.html" (dict "text" ($pageDesc | default ""))) -}}
+      {{- $pageDesc = $seo.description | default .Site.Params.description -}}
+    {{- end }}
+    {{- with $pageDesc }}<meta name="description" content="{{ . }}">{{ end }}
+    {{- $robots := .Params.robots | default $seo.robots | default "index,follow" -}}
+    {{- /* The 404 page is served for every unknown path, so it must never be
+           indexed or it would compete with the real pages in search results. */ -}}
+    {{- if eq .RelPermalink "/404.html" -}}{{- $robots = "noindex,follow" -}}{{- end -}}
+    <meta name="robots" content="{{ $robots }}">
+    {{- /* Both schemes report the ivory header surface, because the header is now
+           ivory in both. The dark entry used to be #131619, which tinted the
+           mobile URL bar black immediately above a bar that is no longer black —
+           two dark bands separated by nothing. */ -}}
+    <meta name="theme-color" content="#fbfaf6" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#fbfaf6" media="(prefers-color-scheme: dark)">
+    {{- /* 数据接入（后台「数据接入设置」配置）：GSC 验证 + GA4 统计。留空零影响。 */ -}}
+    {{- $as := hugo.Data.analytics_settings | default dict -}}
+    {{ with $as.googleSiteVerification }}<meta name="google-site-verification" content="{{ . }}">{{ end }}
+    {{ with $as.gtagId }}
+    {{- /* The bootstrap lives in assets/js/gtag.js so the CSP no longer needs
+           'unsafe-inline' for scripts. See that file's header comment. */ -}}
+    {{- $gtag := resources.Get "js/gtag.js" | minify | fingerprint "sha256" }}
+    <script async src="https://www.googletagmanager.com/gtag/js?id={{ . }}"></script>
+    <script src="{{ $gtag.RelPermalink }}" integrity="{{ $gtag.Data.Integrity }}" data-gtag-id="{{ . }}" defer></script>
+    {{ end }}
+    {{- /* Canonical: an editor-supplied `canonical` wins (for syndicated or
+           duplicated content), otherwise the page's own permalink. */ -}}
+    <link rel="canonical" href="{{ .Params.canonical | default .Permalink }}">
+
+    {{- /* Open Graph image: routed through the image pipeline so social cards
+           get a 1200x630 asset instead of a multi-megabyte PNG.
+           Priority: ogImage (CMS) > image > the site-level fallback. */ -}}
+    {{- $ogImage := .Params.ogImage | default .Params.image | default "/images/euro4/hero-room.jpg" -}}
+    {{- if hasPrefix $ogImage "static/" -}}{{- $ogImage = strings.TrimPrefix "static" $ogImage -}}{{- end -}}
+    {{- $ogURL := $ogImage | absURL -}}
+    {{- if not (or (hasPrefix $ogImage "http://") (hasPrefix $ogImage "https://")) -}}
+      {{- with resources.Get (strings.TrimPrefix "/" $ogImage) -}}
+        {{- with .Fill "1200x630 Center webp q80" -}}{{- $ogURL = .Permalink -}}{{- end -}}
+      {{- end -}}
+    {{- end }}
+    <meta property="og:site_name" content="{{ $brand.name | default .Site.Title }}">
+    <meta property="og:title" content="{{ $pageTitle }}">
+    {{ with $pageDesc }}<meta property="og:description" content="{{ . }}">{{ end }}
+    {{- /* A product detail page is a product, not an article. Every page under
+           /products/ was stamped `article`, which is the type social platforms
+           use to decide between a story card and a product card — the one page
+           type on this site that could plausibly be shared as a product got the
+           wrong preview. Case studies stay `article` because that is what they
+           are. */ -}}
+    {{- $ogType := "website" -}}
+    {{- if .IsPage -}}{{- $ogType = "article" -}}{{- end -}}
+    {{- if and .IsPage (eq .Section "products") -}}{{- $ogType = "product" -}}{{- end }}
+    <meta property="og:type" content="{{ $ogType }}">
+    <meta property="og:url" content="{{ .Params.canonical | default .Permalink }}">
+    <meta property="og:image" content="{{ $ogURL }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $pageTitle }}">
+    {{ with $pageDesc }}<meta name="twitter:description" content="{{ . }}">{{ end }}
+    <meta name="twitter:image" content="{{ $ogURL }}">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+    {{- /* The opening band paints its photograph as a CSS background, so the
+           browser cannot see it until the stylesheet has been parsed and the
+           cascade resolved — one round trip after the HTML on the single image
+           that decides Largest Contentful Paint. A preload in the head removes
+           that dependency.
+
+           The band is painted by two code paths (page-modules.html for the
+           data-driven pages, page-hero.html for /applications/ and /articles/),
+           so the path is resolved once by hero-image.html and passed through the
+           same asset-url.html call the band uses. Same width, same quality, same
+           hashed derivative — otherwise the preload would warm a URL the band
+           never requests.
+
+           imagesrcset lets a narrow viewport take the 640px candidate instead of
+           the 1600px one; `sizes` mirrors the band, which is always full-bleed,
+           so it is simply the viewport width. */ -}}
+    {{- with partial "hero-image.html" . -}}
+      {{- $heroRaw := . -}}
+      {{- $heroSrc := partial "asset-url.html" (dict "path" $heroRaw "width" 1600) -}}
+      {{- $srcset := slice -}}
+      {{- range (slice 640 960 1200 1600) -}}
+        {{- $candidate := partial "asset-url.html" (dict "path" $heroRaw "width" .) -}}
+        {{- if not (in (printf " %s " (delimit $srcset " ")) (printf " %s " $candidate)) -}}
+          {{- $srcset = $srcset | append (printf "%s %dw" $candidate .) -}}
+        {{- end -}}
+      {{- end }}
+    <link rel="preload" as="image" href="{{ $heroSrc }}" imagesrcset="{{ delimit $srcset ", " }}" imagesizes="100vw" fetchpriority="high">
+    {{- end }}
+
+    {{- /* The display webfont is the one asset that is both above the fold and
+           render-blocking by nature: every headline on the page is set in it,
+           so without a preload the browser only discovers it after parsing the
+           stylesheet and then swaps (font-display: swap) — a visible reflow of
+           the h1 on the first paint.
+
+           Only the Latin subset is preloaded. The latin-ext file exists for
+           accented characters and is fetched on demand by the unicode-range
+           rule; preloading it would spend ~11 KB on every visitor to serve the
+           minority who need it.
+
+           `crossorigin` is required even though the font is same-origin: font
+           fetches are always CORS-mode requests, so a preload without it is
+           discarded as a cache miss and the file is downloaded twice. */ -}}
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-sans-latin.woff2" crossorigin="anonymous">
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-latin.woff2" crossorigin="anonymous">
+
+    {{- /* Stylesheets. theme.css is the generated component sheet; site.css is
+           the design system. theme.css is wrapped in the `legacy` cascade layer
+           so the system's layers (tokens, base, layout, components, utilities)
+           can override it without a specificity war — unlayered CSS would
+           otherwise beat every layered rule regardless of source order. */ -}}
+    {{- /* Which page is this? Decided once, here, because both the stylesheet
+           list and the body class need it, and the variable has to exist before
+           the first use — a template cannot read a variable declared further
+           down the same file. `$productSlug` is the same test products/single.html
+           uses to decide a page is a detail page: section "products", a regular
+           page, and a slug. */ -}}
+    {{- $contentBaseName := "" -}}
+    {{- with .File -}}{{- $contentBaseName = .ContentBaseName -}}{{- end -}}
+    {{- $productSlug := .Params.slug | default $contentBaseName -}}
+    {{- $isProductDetailPage := and (eq .Section "products") .IsPage $productSlug -}}
+    {{- $theme := resources.Get "css/theme.css" -}}
+    {{- $system := resources.Get "css/site.css" -}}
+    {{- $styles := slice -}}
+    {{- with $theme -}}
+      {{- /* theme.css still carries literal url("/images/demo/...") background
+             references from before the images moved into assets/. Rewrite them
+             to processed assets, then wrap the whole sheet in the legacy layer. */ -}}
+      {{- $themeCss := partial "css-vars.html" (dict "css" .Content "width" 1920) -}}
+      {{- $wrapped := resources.FromString "css/_legacy.css" (printf "@layer legacy {\n%s\n}\n" $themeCss) -}}
+      {{- $styles = $styles | append $wrapped -}}
+    {{- end -}}
+    {{- with $system }}{{ $styles = $styles | append . }}{{ end -}}
+    {{- /* europe.css —— 欧洲编辑部式视觉层（2026-12-09）。
+           必须 append 在 site.css 之后：两者用的是同一组 cascade layer，
+           同层内后写者胜。放在前面会被 site.css 全量反向覆盖。 */ -}}
+    {{- with resources.Get "css/europe.css" }}{{ $styles = $styles | append . }}{{ end -}}
+    {{- /* europe-v2.css —— 版式层（2026-12-09）。同样必须在 europe.css 之后，
+           它覆盖的是 europe.css 定下的版式参数（栏宽、图片比例、卡内结构）。 */ -}}
+    {{- with resources.Get "css/europe-v2.css" }}{{ $styles = $styles | append . }}{{ end -}}
+    {{- /* europe-v3.css —— 北欧工坊（Atelier）版式层（2026-12-09）。
+           在 v2 之上重做 hero、模块节奏、分类拼图与表单，故排在最后。 */ -}}
+    {{- with resources.Get "css/europe-v3.css" }}{{ $styles = $styles | append . }}{{ end -}}
+    {{- /* europe-v4.css —— 展厅（Showroom）层（2026-12-12）。
+            调研报告 §7.5 指出：六家里五家的标题用的是授权 Grotesque，
+            v3 用的却是衬线 —— 这是整页最响的"不属于这一档"的信号。
+            本层把 --font-display-atelier 改指正文那套 grotesque，
+            并收窄壳宽、去掉卡片框、取消 hover 放大、重做 hero 与规格条。
+            必须排在 v3 之后：它覆盖的是 v3 定下的字体、节奏与卡片形态。 */ -}}
+    {{- with resources.Get "css/europe-v4.css" }}{{ $styles = $styles | append . }}{{ end -}}
+    {{- /* europe-pdp.css —— 产品详情页层（2026-12-11）。
+           v1–v3 都没有覆盖产品详情页，那一页仍在吃 theme.css 的电商外壳
+           （奶油底、带框主图、三张带框推荐卡、金色 eyebrow）。这一层用
+           `.pdp` 作用域把产品页接进同一套欧洲语汇，排在最后。 */ -}}
+    {{- with resources.Get "css/europe-pdp.css" }}{{ $styles = $styles | append . }}{{ end -}}
+    {{- /* europe-pdp-variants.css —— 产品页的另外两种排布（2026-12-11）。
+           只在产品详情页加载：每条规则都以 [data-variant="plate"] 或
+           [data-variant="editorial"] 开头，默认的 catalogue 排布下一条都不命中，
+           首页与列表页则完全不会下载这个文件。 */ -}}
+    {{- if $isProductDetailPage }}{{ with resources.Get "css/europe-pdp-variants.css" }}{{ $styles = $styles | append . }}{{ end }}{{ end -}}
+    {{- if gt (len $styles) 0 -}}
+      {{- /* The product page carries one extra sheet, so it gets its own bundle
+             name. A single fixed name was a trap: Hugo keeps the concatenated
+             resource under its target name, so adding a file to the list did not
+             change the fingerprint and the page kept serving the previous
+             bundle — the new rules were on disk and in no browser. Two names
+             also mean the homepage does not re-download the page's extra
+             sheet when a visitor moves between them. */ -}}
+      {{- $bundleName := cond $isProductDetailPage "css/site-bundle-pdp.css" "css/site-bundle.css" -}}
+      {{- $bundle := $styles | resources.Concat $bundleName | minify | fingerprint "sha256" -}}
+      <link rel="stylesheet" href="{{ $bundle.RelPermalink }}" integrity="{{ $bundle.Data.Integrity }}" crossorigin="anonymous">
+    {{- end }}
+
+    {{- /* 全站结构化数据：Organization（品牌实体一致性，GEO 引用依据）；首页附加 WebSite */ -}}
+    {{- /* The logo is served from assets/ through the image pipeline, so the raw
+           data path (/images/logo-….png) is not a URL the site actually serves —
+           the Organization block advertised a 404 to every crawler while
+           layouts/partials/header.html resolved the same value correctly through
+           asset-url.html. Same pipeline here, so the structured data and the
+           rendered header point at the same file. */ -}}
+    {{- $orgLogo := partial "asset-url.html" (dict "path" ($brand.logo | default "/favicon.svg") "width" 424 "format" "png" "quality" 90) -}}
+    {{- /* Stable, fragment-based identifiers let the Organization node be referenced
+           from other entities without claiming an external profile URL. Both IDs are
+           derived from the configured home URL, not from a marketing string. */ -}}
+    {{- $orgId := printf "%s#organization" .Site.Home.Permalink -}}
+    {{- $contactEmail := (hugo.Data.site.contact | default dict).inquiryEmail | default "" -}}
+    {{- $orgNode := dict "@context" "https://schema.org" "@type" "Organization" "@id" $orgId "name" ($brand.name | default .Site.Title) "url" .Site.BaseURL "logo" (absURL $orgLogo) -}}
+    {{- if $contactEmail -}}
+      {{- $orgNode = merge $orgNode (dict "email" $contactEmail "contactPoint" (dict "@type" "ContactPoint" "contactType" "sales" "email" $contactEmail)) -}}
+    {{- end -}}
+    <script type="application/ld+json">{{ $orgNode | jsonify | safeJS }}</script>
+    {{ if .IsHome }}{{ $websiteId := printf "%s#website" .Site.Home.Permalink }}<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "WebSite" "@id" $websiteId "name" ($brand.name | default .Site.Title) "url" .Site.BaseURL "inLanguage" "en" "publisher" (dict "@id" $orgId) | jsonify | safeJS }}</script>{{ end }}
+    {{- /* A standalone WebPage-family node for every indexable page, linked to
+           the Organization/WebSite above. It closes the reference already made
+           by Product.mainEntityOfPage and BreadcrumbList. Noindex shells return
+           an empty string. */ -}}
+    {{- partial "page-jsonld.html" (dict "page" . "robots" $robots "description" $pageDesc) -}}
+    {{- /* 可视化编辑器/后台保存的字体设置（data/visuals_typography.json）。
+           写入设计 token 而不是 !important，这样 site.css 的排版体系仍然生效。
+
+           这份 JSON 由 /admin 可写，而它的每个值都直接落进 <style>，所以
+           每个值都先过一遍白名单再输出：字体名只留字母/数字/空格/下划线/连字符，
+           字体文件只接受 /uploads/fonts/ 下的静态文件名，字号只接受 10–24 的整数。
+           之前的写法是 `{{ .name }}` 加 `{{ . | safeCSS }}`，等于把一个可编辑
+           字段原样当 CSS 执行 —— 一条 `bodyFont: "x;} body{display:none"` 就能
+           让整站变成空白页，且构建不会报错。 */ -}}
+    {{- with hugo.Data.visuals_typography -}}
+      {{- $bodyFont := replaceRE `[^A-Za-z0-9 ,'"-]` "" (.bodyFont | default "") -}}
+      {{- $headingFont := replaceRE `[^A-Za-z0-9 ,'"-]` "" (.headingFont | default "") -}}
+      {{- $fontSize := printf "%v" (.baseFontSize | default "") -}}
+      {{- if not (findRE `^([1-9][0-9]?)$` $fontSize 1) -}}{{- $fontSize = "" -}}{{- end -}}
+      {{- if and $fontSize (or (lt (int $fontSize) 10) (gt (int $fontSize) 24)) -}}{{- $fontSize = "" -}}{{- end -}}
+      {{- $faces := slice -}}
+      {{- range .fonts -}}
+        {{- $faceName := replaceRE `[^A-Za-z0-9 _-]` "" (.name | default "") -}}
+        {{- $faceFile := printf "%v" (.file | default "") -}}
+        {{- if and $faceName (findRE `^/uploads/fonts/[A-Za-z0-9._-]+\.(woff2?|ttf|otf)$` $faceFile 1) -}}
+          {{- $faces = $faces | append (dict "name" $faceName "file" $faceFile) -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if or $bodyFont $headingFont $fontSize (gt (len $faces) 0) -}}
+        <style>
+          {{- range $faces }}
+          @font-face{font-family:"{{ .name }}";src:url("{{ .file }}");font-display:swap;}
+          {{- end }}
+          :root {
+            {{- with $bodyFont }}
+            --font-body: {{ . | safeCSS }};
+            {{- end }}
+            {{- with $headingFont }}
+            --font-display: {{ . | safeCSS }};
+            {{- end }}
+          }
+          {{- with $fontSize }}
+          html{font-size:{{ . }}px;}
+          {{- end }}
+        </style>
+      {{- end -}}
+    {{- end -}}
+  {{- block "head-extra" . }}{{ end }}
+  </head>
+  <body class="page-{{ if .IsHome }}home{{ else }}{{ .Section }}{{ end }}{{ if $isProductDetailPage }} door-product-reference-shell{{ end }}">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    {{ partial "header.html" . }}
+    <main id="main">
+      {{ block "main" . }}{{ end }}
+    </main>
+    {{ partial "footer.html" . }}
+    {{- /* One small deferred script bundle. Both files are a couple of KB and
+           each is a no-op when its markup is absent, so bundling them keeps the
+           request count at one. */ -}}
+    {{- $scripts := slice -}}
+    {{- /* Only the modules this page actually needs. Every script exits unless
+           its markup is present, so bundling all six was correct but wasteful:
+           /about/ shipped the product filter, the gallery lightbox, the custom
+           select and the upload dropzone for markup it never renders (of the
+           scripts, only nav.js is universal). page-modules.html, product-detail.html
+           and the hand-written templates set a flag in .Store as they emit their
+           markup; this block reads the flags back. A missing flag means "this page
+           has no such markup", so a template that forgets to set one loses the
+           feature — hence the check in scripts/check-site.mjs that every page's
+           bundle contains the scripts its markup needs. */ -}}
+    {{- with resources.Get "js/nav.js" }}{{ $scripts = $scripts | append . }}{{ end -}}
+    {{- with resources.Get "js/motion.js" }}{{ $scripts = $scripts | append . }}{{ end -}}
+    {{- /* The product page ships one arrangement and can render three. The
+           switch is a review tool keyed on ?layout=, so it is only ever loaded
+           on a product detail page — never on the homepage or the collection,
+           which have no article.pdp to switch. */ -}}
+    {{- if $isProductDetailPage }}{{ with resources.Get "js/pdp-variant.js" }}{{ $scripts = $scripts | append . }}{{ end }}{{ with resources.Get "js/pdp-carousel.js" }}{{ $scripts = $scripts | append . }}{{ end }}{{ end -}}
+    {{- if .Store.Get "hasForm" }}{{ with resources.Get "js/form.js" }}{{ $scripts = $scripts | append . }}{{ end }}{{ end -}}
+    {{- if .Store.Get "hasFilter" }}{{ with resources.Get "js/filter.js" }}{{ $scripts = $scripts | append . }}{{ end }}{{ end -}}
+    {{- if .Store.Get "hasGallery" }}{{ with resources.Get "js/gallery.js" }}{{ $scripts = $scripts | append . }}{{ end }}{{ end -}}
+    {{- if .Store.Get "hasSelect" }}{{ with resources.Get "js/select.js" }}{{ $scripts = $scripts | append . }}{{ end }}{{ end -}}
+    {{- if .Store.Get "hasUpload" }}{{ with resources.Get "js/upload.js" }}{{ $scripts = $scripts | append . }}{{ end }}{{ end -}}
+    {{- if gt (len $scripts) 0 }}
+      {{- /* One bundle per script set, not one global bundle: three pages need
+             three different combinations, so a fixed filename would either be
+             wrong for two of them or force a cache-busting query string. Concat
+             names the output by its inputs, so each combination fingerprints
+             separately and is cached independently. */ -}}
+      {{- $names := slice -}}
+      {{- range $scripts }}{{ $names = $names | append (path.BaseName .Name) }}{{ end -}}
+      {{- $bundleName := printf "js/site.%s.js" (delimit $names "-") -}}
+      {{- $js := $scripts | resources.Concat $bundleName | minify | fingerprint "sha256" }}
+    <script src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" crossorigin="anonymous" defer></script>
+    {{- end }}
+    {{- if or (eq (getenv "HUGO_EDIT_MODE") "true") hugo.IsServer }}
+    <script src="/edit/edit.js"></script>
+    {{- end }}
+  </body>
+</html>

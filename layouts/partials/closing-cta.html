@@ -1,0 +1,44 @@
+{{- /*
+  Closing call-to-action band.
+
+  WHY THIS IS A PARTIAL
+  The band used to be inlined in footer.html, which meant a page whose body is
+  NOT rendered by page-modules.html had no way to close with it. /articles/ is
+  exactly that case: its body is layouts/partials/articles-editorial.html, so it
+  no longer emits the `article-cta` section that data/page_modules.yaml still
+  declares — and footer.html reads that static data, sees "this page has its own
+  closing band", and suppresses the footer band. The result was a page with no
+  conversion band at all.
+
+  So the markup lives here and both callers share it:
+    - footer.html renders it for pages that do not declare their own close.
+    - articles-editorial.html renders it explicitly, because it replaced the
+      section that used to provide one.
+
+  CONTENT BOUNDARY
+  Every string comes from data/footer.yaml `cta`. Nothing is invented here, and
+  the destination goes through button-url.html so a page that IS the target
+  suppresses the button rather than rendering a dead control.
+*/ -}}
+
+{{- $footer := hugo.Data.footer | default dict -}}
+{{- $cta := $footer.cta | default dict -}}
+{{- $ctaEnabled := $cta.enabled | default false -}}
+{{- $ctaUrl := "" -}}
+{{- if $ctaEnabled -}}
+  {{- $ctaUrl = partial "button-url.html" (dict "url" ($cta.buttonUrl | default "/contact/") "label" ($cta.buttonLabel | default "Request a Quote") "currentPath" .RelPermalink "samePageAnchor" "contact-form-section") -}}
+{{- end -}}
+{{- $ctaTitle := partial "claim.html" (dict "text" (partial "clean-copy.html" (dict "text" ($cta.title | default "")))) -}}
+{{- $ctaBody := partial "claim-text.html" (dict "text" (partial "clean-copy.html" (dict "text" ($cta.body | default "")))) -}}
+{{- if and $ctaEnabled (or $ctaTitle $ctaBody $ctaUrl) }}
+<section class="footer-cta" aria-labelledby="footer-cta-heading">
+  <div class="container footer-cta-inner">
+    <div class="footer-cta-copy">
+      {{ with $cta.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+      {{ with $ctaTitle }}<h2 class="json-title" id="footer-cta-heading">{{ . }}</h2>{{ end }}
+      {{ with $ctaBody }}<p class="json-body">{{ . }}</p>{{ end }}
+    </div>
+    {{ with $ctaUrl }}<a class="button primary footer-cta-button" href="{{ . }}">{{ $cta.buttonLabel | default "Request a Quote" }} <span aria-hidden="true">-></span></a>{{ end }}
+  </div>
+</section>
+{{- end }}

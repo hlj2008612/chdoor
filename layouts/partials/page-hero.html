@@ -1,0 +1,78 @@
+{{- /*
+  The page hero — one implementation of the band that every top-level page opens
+  with.
+
+  WHY THIS EXISTS
+  /products/, /case-studies/, /about/, /contact/, /support/ and the homepage all
+  get their opening band from layouts/partials/page-modules.html, which prints a
+  fixed class string for a `type: hero` section:
+
+      json-module module-hero is-hero is-page-banner is-dark is-full-bleed
+      has-bg-image                    [data-surface=dark]
+
+  /applications/ and /articles/ are the two pages that do not go through the
+  data file, so each hand-wrote its own opening band and each looked different
+  from every other page: /applications/ printed a light `is-page-banner` with no
+  photograph, /articles/ printed a bare title. Owner asked for both to match the
+  rest of the site.
+
+  Copying that class string into two more templates would have produced three
+  places to edit the next time the hero changes, and three chances to get the
+  order wrong. This partial is the one copy. It emits exactly the markup the
+  renderer emits for a banner hero, so the two hand-written pages cannot drift
+  from the six data-driven ones.
+
+  Params:
+    page        the page context (breadcrumb link target + BreadcrumbList JSON-LD)
+    breadcrumb  authored trail, e.g. "Home / Applications"; see
+                layouts/partials/page-breadcrumb.html — it also emits the JSON-LD
+    title       the h1
+    body        one sentence under the title, or "" to omit
+    sectionId   value for data-section, so the diagnostic scripts can find the
+                band the same way they find the data-driven ones
+    image       background photograph; defaults to the shared banner photograph
+    buttonLabel / buttonUrl   the single primary call to action. Defaults to
+                Get a Quote / /contact/. A button pointing at the current page is
+                dropped by button-url.html rather than shipped as a dead control.
+
+  The photograph defaults to a real interior scene, not a placeholder: the band
+  is legible even if the image fails, because the ground is ink, not paper.
+*/ -}}
+{{- $page := .page -}}
+{{- $title := .title | default "" -}}
+{{- if not $title -}}{{- with $page -}}{{- $title = .Title -}}{{- end -}}{{- end -}}
+{{- $body := .body | default "" -}}
+{{- $sectionId := .sectionId | default "" -}}
+{{- $image := .image | default "/images/euro4/hero-room.jpg" -}}
+{{- $buttonLabel := .buttonLabel | default "Request a Quote" -}}
+{{- $buttonUrl := .buttonUrl | default "/contact/" -}}
+{{- $currentPath := "" -}}
+{{- with $page -}}{{- $currentPath = .RelPermalink -}}{{- end -}}
+{{- $imageUrl := partial "asset-url.html" (dict "path" $image "width" 1600) -}}
+{{- $href := partial "button-url.html" (dict "url" $buttonUrl "label" $buttonLabel "currentPath" $currentPath) -}}
+{{- /* This banner is hand-written rather than rendered from the page-module data,
+       so its fifteen tokens are spelled out below. Everything that matches the
+       .json-module[data-vars][data-surface="dark"] default in assets/css/site.css
+       is dropped by css-vars-compact.html — the band renders identically and the
+       head of every /applications/ and /articles/ page stops carrying the same
+       redundant declarations. */ -}}
+{{- $bannerRaw := printf "--section-bg:#1B2024;--section-image:url('%s');--container:1500px;--columns:1;--gap:0px;--pt:120px;--pb:120px;--title-size:72px;--body-size:18px;--title-color:#FFFFFF;--body-color:#F1E8DC" $imageUrl -}}
+{{- $bannerCss := partial "css-vars-compact.html" (dict "css" $bannerRaw "surface" "dark") -}}
+<section class="json-module module-hero is-hero is-page-banner is-dark is-full-bleed has-bg-image"
+  {{ with $sectionId }}data-section="{{ . }}" {{ end }}data-surface="dark" data-vars
+  {{ with $bannerCss }}style="{{ . | safeCSS }}"{{ end }}>
+  <div class="json-module-inner">
+    <div class="json-hero-grid is-banner-only">
+      <div class="json-module-copy">
+        {{ with (partial "page-breadcrumb.html" (dict "text" $.breadcrumb "page" $page)) }}{{ . | safeHTML }}{{ end }}
+        <h1 class="json-title">{{ $title }}</h1>
+        {{ with $body }}<p class="json-subtitle">{{ . }}</p>{{ end }}
+        {{ with $href }}
+          <div class="json-button-row">
+            <a class="button primary" href="{{ . }}">{{ $buttonLabel }}</a>
+          </div>
+        {{ end }}
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,339 @@
+/* ===========================================================================
+   Articles — editorial index
+   ===========================================================================
+   Loaded only by layouts/partials/articles-editorial.html, which is the
+   replacement body for /articles/. Nothing in this file touches a selector
+   that page-modules.html emits, so it cannot reach any other page even if the
+   stylesheet were loaded site-wide.
+
+   Why a second stylesheet: assets/css/site.css owns the section system
+   (.json-module / .json-card / .json-grid). This page is deliberately NOT a
+   stack of json-modules — it is an editorial index with its own grid, its own
+   rhythm and its own type scale — so folding it into site.css would have meant
+   either reusing card chrome it does not want, or appending page-specific
+   selectors to a sheet every other page pays for. It is fingerprinted and
+   integrity-checked exactly like the main bundle.
+
+   Every colour, radius, shadow, duration and easing is read from the tokens in
+   site.css (@layer tokens), including the dark-mode branch. No literal hex
+   appears here except as a last-resort fallback inside var().
+   =========================================================================== */
+
+/* ---------------------------------------------------------------------------
+   Ground tokens
+   ---------------------------------------------------------------------------
+   The two bands on this page were painted with --surface-soft / --surface-paper,
+   which site.css redefines inside @media (prefers-color-scheme: dark) to
+   #191d21 / #131619. The rest of the site does not follow that query any more:
+   europe-v4.css pins the page canvas to --paper-100 in both schemes, so with a
+   dark OS preference the band went near-black while its heading stayed #14171a.
+   Measured on /articles/ at 1440: band rgb(25,29,33) under text rgb(20,23,26),
+   1.06:1. The warm paper steps are scheme-stable, so they are what this sheet
+   reads from now. */
+
+.ax {
+  /* One local alias so the rules below stay readable. */
+  --ax-rule: var(--line, rgba(27, 32, 36, 0.12));
+  --ax-ink: var(--ink, #1b2024);
+  --ax-muted: var(--muted, #5f6a75);
+  --ax-gold: var(--accent-ink, #8a6234);
+  color: var(--ax-ink);
+  background: var(--paper-100, #fbfaf6);
+}
+
+.ax-inner {
+  width: min(var(--site-shell-container, 1440px), 100% - (2 * var(--site-gutter, 28px)));
+  margin-inline: auto;
+}
+
+/* ---------------------------------------------------------------------------
+   1. Article list — only rendered when real, published articles exist
+   ---------------------------------------------------------------------------
+   There is no masthead block here on purpose. /articles/ now opens with the
+   shared hero band (layouts/partials/page-hero.html), the same one /products/
+   and /case-studies/ use, so a second set of masthead rules would be dead
+   weight and would drift the page back out of line the next time the band
+   changes. The `.ax-title` / `.ax-masthead*` rules that used to live here were
+   deleted for that reason.
+   ------------------------------------------------------------------------ */
+
+.ax-stream {
+  padding-block: 0 clamp(48px, 6vw, 96px);
+  padding-top: var(--space-7, 3rem);
+}
+
+.ax-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 56px);
+  align-items: end;
+  padding-block: clamp(20px, 2.6vw, 36px) clamp(28px, 3.4vw, 48px);
+  border-top: 1px solid var(--ax-rule);
+  text-decoration: none;
+  color: inherit;
+}
+
+.ax-lead-media {
+  grid-row: span 2;
+  overflow: hidden;
+  border-radius: var(--radius-media, 14px);
+  background: var(--paper-200, #f4f1ea);
+}
+
+.ax-lead-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  transform: scale(1);
+  transition: transform var(--dur-reveal, 560ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.ax-lead-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--type-band, clamp(1.75rem, 1.1rem + 2.4vw, 3rem));
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.ax-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--ax-rule);
+}
+
+.ax-rows > li {
+  border-bottom: 1px solid var(--ax-rule);
+}
+
+.ax-row {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  gap: clamp(12px, 2vw, 32px);
+  align-items: baseline;
+  padding: clamp(18px, 2vw, 30px) clamp(0px, 1vw, 18px);
+  text-decoration: none;
+  color: inherit;
+  border-radius: var(--radius-sm, 6px);
+  transition:
+    background-color var(--dur-move, 260ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+    padding-inline var(--dur-move, 260ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.ax-row-num {
+  color: var(--ax-gold);
+  font-size: var(--type-meta, 0.8125rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.ax-row-title {
+  display: block;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--type-group, 1.25rem);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.ax-row-copy {
+  display: block;
+  margin: 0.45em 0 0;
+  max-width: 62ch;
+  color: var(--ax-muted);
+  font-size: var(--type-body, 1rem);
+  line-height: 1.55;
+}
+
+.ax-row-meta {
+  color: var(--ax-muted);
+  font-size: var(--type-meta, 0.8125rem);
+  white-space: nowrap;
+}
+
+/* Arrow drawn with borders so it inherits currentColor and needs no icon
+   request; it is decorative and therefore aria-hidden in the template. */
+.ax-arrow {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-left: 0.7em;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--dur-move, 260ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+@media (hover: hover) {
+  .ax-lead:hover .ax-lead-media img,
+  .ax-lead:focus-visible .ax-lead-media img {
+    transform: scale(1.028);
+  }
+
+  .ax-row:hover,
+  .ax-row:focus-visible {
+    background: var(--accent-soft, rgba(184, 137, 79, 0.12));
+    padding-inline: clamp(10px, 1.6vw, 26px) clamp(0px, 0.4vw, 8px);
+  }
+
+  .ax-row:hover .ax-arrow,
+  .ax-row:focus-visible .ax-arrow {
+    transform: rotate(45deg) translate(2px, -2px);
+  }
+
+  .ax-plate:hover .ax-plate-media img,
+  .ax-plate:focus-visible .ax-plate-media img {
+    transform: scale(1.035);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   2. Index of what is published — real routes, real descriptions
+   ------------------------------------------------------------------------ */
+
+.ax-band {
+  padding-block: clamp(40px, 5vw, 76px);
+  border-top: 1px solid var(--ax-rule);
+  background: var(--paper-200, #f4f1ea);
+}
+
+.ax-band--paper {
+  background: var(--paper-100, #fbfaf6);
+}
+
+.ax-band-head {
+  margin-bottom: clamp(24px, 3vw, 44px);
+}
+
+.ax-band-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--type-band, clamp(1.75rem, 1.1rem + 2.4vw, 3rem));
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* ---------------------------------------------------------------------------
+   3. Product plates — real products only
+   ------------------------------------------------------------------------ */
+
+.ax-plates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(14px, 1.8vw, 28px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ax-plate {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.ax-plate-media {
+  overflow: hidden;
+  border-radius: var(--radius-media, 14px);
+  background: var(--paper-200, #f4f1ea);
+  border: 1px solid var(--ax-rule);
+}
+
+.ax-plate-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  transform: scale(1);
+  transition: transform var(--dur-reveal, 560ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.ax-plate-title {
+  display: block;
+  /* Two lines reserved across all four plates so the captions share a baseline
+     even when one product name is longer (the three-word Aurora name wraps). */
+  min-height: calc(1.2em * 2);
+  margin: clamp(10px, 1.2vw, 16px) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--type-group, 1.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+/* ---------------------------------------------------------------------------
+   4. Responsive
+   ------------------------------------------------------------------------ */
+
+@media (max-width: 1100px) {
+  .ax-plates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .ax-lead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ax-lead-media {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .ax-plates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ax-row {
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    row-gap: var(--space-2, 0.5rem);
+  }
+
+  .ax-row-meta {
+    grid-column: 2;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   5. Motion — scroll-linked, opt-in, and inert where unsupported
+   ---------------------------------------------------------------------------
+   `animation-timeline: view()` needs no JavaScript, so nothing here can flash
+   hidden content on a defer-loaded script (the site's whole bundle is deferred
+   and lands after first paint). Where the feature is missing — or where the
+   visitor prefers reduced motion — the declarations simply never apply and the
+   page renders at its resting state.
+   ------------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .ax-reveal {
+      animation: ax-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 6% cover 30%;
+    }
+
+    @keyframes ax-rise {
+      from {
+        opacity: 0.001;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+}

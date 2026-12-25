@@ -1,0 +1,69 @@
+# Presentation-only reference photography for the product detail page.
+#
+# WHY THIS FILE EXISTS
+# Every published product record holds exactly one photograph and no second
+# angle, so a product page can show the door and nothing else. The reference
+# brands do not work that way: Lualdi and Rimadesio always show a material
+# close-up and a room, because a door is bought by the metre of veneer and the
+# light in the hallway, not by its elevation.
+#
+# The files below are real photographs already in assets/images/euro4. They are
+# NOT this product's own interior. Every caption therefore names itself a
+# reference ("Material reference — Oak", "Reference interior — Oak") and is
+# rendered as micro-type away from the product title. A caption that read
+# "Verona Hotel Door in a hallway" would be a fabricated case study.
+#
+# Keep it that way: if a caption ever needs the product's name, the photograph
+# has to become that product's own.
+
+families:
+  oak:
+    label: "Light oak"
+    material:
+      image: /images/euro4/material-oak.jpg
+      caption: "Material reference — light oak veneer"
+      alt: "Material reference — close view of a light oak wood-grain surface with fine vertical grain"
+    scene:
+      image: /images/euro4/scene-01.jpg
+      caption: "Reference interior — light oak joinery"
+      alt: "Reference interior — wall of light oak flush panels with a partly open door and a lit display niche"
+  walnut:
+    label: "Walnut"
+    material:
+      image: /images/euro4/material-walnut.jpg
+      caption: "Material reference — walnut veneer"
+      alt: "Material reference — close view of a dark walnut-tone wood-grain surface with fine vertical grain"
+    scene:
+      image: /images/euro4/scene-02.jpg
+      caption: "Reference interior — walnut joinery"
+      alt: "Reference interior — dark walnut-tone door in a white wall beside lit dark shelving and a glowing paper floor lamp"
+  graphite:
+    label: "Graphite"
+    material:
+      image: /images/euro4/material-grey.jpg
+      caption: "Material reference — graphite finish"
+      alt: "Material reference — close view of a taupe-grey wood-grain surface with fine vertical grain"
+    scene:
+      image: /images/euro4/scene-03.jpg
+      caption: "Reference interior — graphite and black"
+      alt: "Reference interior — charcoal-black wood-grain door with an arched groove detail in a pale wall beside decorative moulding"
+  bespoke:
+    label: "Bespoke joinery"
+    material:
+      image: /images/euro4/material-grey.jpg
+      caption: "Material reference — bespoke surface"
+      alt: "Material reference — close view of a taupe-grey wood-grain surface with fine vertical grain"
+    scene:
+      image: /images/euro4/scene-05.jpg
+      caption: "Reference interior — patterned timber panels"
+      alt: "Reference interior — bronze-brown timber panels carved with circular relief patterns around dark open shelving"
+
+# One entry per productType in data/product_categories.yaml. A type that is
+# missing here simply renders no reference band, which is the honest default:
+# an unlabelled reference is worse than none.
+byProductType:
+  hotel-project-doors: oak
+  wooden-texture-doors: walnut
+  modern-minimalist-doors: graphite
+  office-doors: graphite
+  custom-doors: bespoke

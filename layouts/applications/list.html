@@ -1,0 +1,87 @@
+{{ define "main" }}
+{{- /* /applications/ had no page of its own. Its only content was a one-line
+       note to the site owner ("Application content is intentionally empty
+       until verified source material is available."), which the generic list
+       template correctly filtered out — leaving a page that was a banner and a
+       footer and nothing else, while the footer linked to it from every page.
+
+       The six application spaces below are already written and already
+       non-factual (a room name and a two-word characterisation), and the
+       homepage and /products/ both present them. This page gives them a
+       destination instead of a dead link. No claim is added: each card says
+       what kind of space the range suits, which is a design statement, not a
+       performance or certification claim. */ -}}
+{{- $sections := (index (index hugo.Data.page_modules.pages "product-list") "sections") | default (slice) -}}
+{{- $spaceMatches := where $sections "id" "application-spaces" -}}
+{{- $spaceSection := dict -}}
+{{- if gt (len $spaceMatches) 0 -}}{{- $spaceSection = index $spaceMatches 0 -}}{{- end -}}
+{{- $spaces := slice -}}
+{{- range ($spaceSection.items | default (slice)) -}}
+  {{- $name := partial "clean-copy.html" (dict "text" (index . "title")) -}}
+  {{- if $name -}}
+    {{- $image := (index . "displayImage") | default (index . "image") -}}
+    {{- $spaces = $spaces | append (dict "name" $name "image" $image "url" (index . "url")) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* The band the rest of the site opens with — ink ground, banner photograph,
+       breadcrumb, title, one sentence, one primary action. It used to be a
+       hand-written light banner with no photograph, which is why this page did
+       not look like /products/ or /case-studies/. See
+       layouts/partials/page-hero.html for the shared implementation. */ -}}
+{{- partial "page-hero.html" (dict
+    "page" .
+    "breadcrumb" "Home / Applications"
+    "title" "Where the Range Works"
+    "body" "A bedroom asks for quiet, a corridor for wear."
+    "image" "/images/euro4/scene-04.jpg"
+    "sectionId" "application-hero") }}
+{{- if gt (len $spaces) 0 }}
+<section class="json-module is-quiet module-application-grid" data-section="application-spaces">
+  <div class="json-module-inner">
+    {{- /* The six cards below are h3, and they used to be the first headings on
+           the page after the h1 — the site's only heading-level skip. A card
+           grid needs a heading of its own anyway, so the section now opens with
+           the same h2 the /products/ band shows for this section instead of
+           demoting the cards (which would have collided with the section-heading
+           type scale and outranked the page title). Title comes from the data,
+           not the template, so renaming the band stays a one-line edit. */ -}}
+    <div class="json-section-head">
+      {{ with $spaceSection.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+      {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $spaceSection.title "doc" $spaceSection)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+    </div>
+    {{- /* Three tracks is the .json-grid default, so the inline `--columns: 3`
+           only duplicated the stylesheet and made the value unoverridable at a
+           breakpoint. */ -}}
+    <div class="json-grid">
+      {{ range $spaces }}
+        <article class="json-card has-link application-tile">
+          <a class="json-card-link" href="{{ .url | default "/products/" }}" aria-label="{{ .name }}"></a>
+          {{ with .image }}
+            <div class="json-card-media">
+              {{ partial "img.html" (dict "src" . "alt" "" "sizes" "(min-width: 900px) 32vw, 92vw" "ratio" "3/2") }}
+            </div>
+          {{ end }}
+          <div class="json-card-body">
+            {{- /* h3, not h2: this is a card title, and the card-body type scale
+                   only styles h3. */ -}}
+            <h3>{{ .name }}</h3>
+          </div>
+        </article>
+      {{ end }}
+    </div>
+  </div>
+</section>
+{{- end }}
+
+<section class="json-module is-quiet">
+  <div class="json-module-inner">
+    <h2 class="json-title">Not sure which door fits your space?</h2>
+    <p class="json-body">Send the room, the opening size and the finish you have in mind. We will come back with a configuration rather than a catalogue page.</p>
+    <div class="json-button-row">
+      <a class="button primary" href="/contact/">Request a Quote</a>
+      <a class="button outline" href="/products/">View Collection</a>
+    </div>
+  </div>
+</section>
+{{ end }}

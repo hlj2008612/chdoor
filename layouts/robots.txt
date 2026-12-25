@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /edit/
+Disallow: /visual/
+
+Sitemap: {{ "sitemap.xml" | absURL }}

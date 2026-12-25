@@ -1,0 +1,2053 @@
+/* ==========================================================================
+   europe-v4.css — Showroom pass (2026-12-12)
+
+   This is the fourth European layer. v1–v3 built a warm editorial skin, but
+   three of their decisions contradict the design-specification study in
+   `Z:\南二项目\欧洲高端门品牌官网设计规范调研.md`:
+
+   1. THE DISPLAY FACE. v3 sets every headline in Instrument Serif. Of the six
+      brands measured, five set headlines in a licensed grotesque (Suisse Intl,
+      Founders Grotesk, TheSans, ITC Avant Garde, Mulish, Montserrat); the one
+      `Times New Roman` rule in Rimadesio's source is dead code overridden by
+      `suisse-intl-light-xl`. §7.5 lists the difference as structural, not
+      cosmetic: the serif is the single strongest "not this category" signal on
+      the page. v4 redefines `--font-display-atelier` to the grotesque already
+      loaded for body copy, so every v3 selector that names the token flips at
+      once and nothing has to be re-stated.
+
+   2. THE HOVER GESTURE. §4.4: six of six brands have zero `scale()` on image
+      hover. v3 still grows the mosaic plate by 1.035 on hover. A zooming tile
+      is the visual language of an online shop; these are specification-led
+      brands whose pages behave like a catalogue.
+
+   3. THE SHELL. §2.1 measures 1140–1200px across Dierre / Lualdi / Rimadesio /
+      Garofoli, with 15–40px gutters. v3 runs a 1480px shell and a 72px gutter
+      cap, which is wider than any of them and pushes the text column to 89% of
+      a 1440px viewport against their 79–83%.
+
+   It also settles the two things v3 left as legacy carry-over: the 1px card
+   frame (§7.1: 0/6 use one) and the clay accent used as text (§3.3: the accent
+   is a rule, never a label, never a fill).
+
+   Everything here is scoped to a module class or to `[data-section]`, because
+   five sheets already stack on the same cascade layers and a rule that
+   restyled `.button` or `.json-card` wholesale would reach /products/, /about/
+   and /contact/ as well. The homepage is the surface being re-cut; the other
+   pages inherit only the token changes, which are deliberate.
+   ========================================================================== */
+
+@layer tokens {
+  /* Selector note: v3 declares its tokens at `:root, .site-header`, and a
+     class on the header element beats an inherited custom property from the
+     root. Redefining them on `:root` alone therefore left the masthead on the
+     v3 serif and the v3 greys while the rest of the page moved to v4 — the
+     wordmark measured "Instrument Serif V3" until `.site-header` was added
+     here. Same pair, same layer, later file. */
+  :root,
+  .site-header {
+    /* --- Display face: the grotesque, not the serif --------------------- */
+    /* Same family as body copy, one weight axis (400–700) already loaded at
+       `static/fonts/instrument-sans-*.woff2`. Naming it here is the whole of
+       the typographic change: v3's `.json-module h1/h2/.json-title` rule and
+       every component rule below read this token. */
+    --font-display-atelier: "Instrument Sans", ui-sans-serif, system-ui,
+      -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+      "Microsoft YaHei", sans-serif;
+
+    /* v2 routes the actual `.json-title` family through a SECOND token,
+       `--font-editorial`, which is why redefining only the atelier token left
+       "The Collection" in Instrument Serif. Both are redefined here; v4 also
+       names `.json-title` directly in the components layer, because v2 sets it
+       at that layer and a token alone does not outrank a direct declaration. */
+    --font-editorial: var(--font-display-atelier);
+
+    /* --- Neutral ladder -------------------------------------------------
+       §3.2: Rimadesio runs an eight-step grey ladder with no warm cast and no
+       gold; Dierre sets body ink at #2c2c2c rather than pure black. v3's
+       ink-900 (#14181b) is close to Dierre's; what it lacks is a usable
+       midpoint, so captions and rules kept collapsing onto the same value. */
+    --ink-900: #14181b;
+    --ink-700: #2c3439;
+    --ink-500: #5a6469;
+    --ink-400: #69727a;
+    /* ink-300 is a graphic step, not a text step: it paints the small tile
+       icons and nothing else. At #9aa2a6 it measured 2.49:1 on the paper
+       ground, which is faint even for a 15px stroke (WCAG 1.4.11 asks 3:1 for
+       non-text marks). #7c858a puts it at 3.61:1 on paper-100 and 3.36:1 on
+       paper-200 — present, still quieter than ink-400. */
+    --ink-300: #7c858a;
+
+    /* Warm paper, one step off white. §7.2 asks for 暖白 / 米色 / 浅木色 and a
+       single continuous ground: the page should read as one surface with
+       hairline divisions, not as a stack of alternating tinted panels. */
+    --paper-100: #fbfaf7;
+    --paper-200: #f4f2ed;
+    --paper-300: #e8e5dd;
+
+    /* The accent survives as a decorative rule only (§8 rec. 8). It is never
+       applied to a label, an eyebrow or a fill below. */
+    --clay: #9a7550;
+
+    --line-hair: rgba(20, 24, 27, 0.08);
+    --line-strong: rgba(20, 24, 27, 0.2);
+
+    /* --- Shell ---------------------------------------------------------- */
+    /* 1200px is the top of the measured band (Lualdi). The gutter drops from a
+       72px cap to 40px: §2.1 measures 15–40px across all six brands. */
+    --shell: 1200px;
+    --gutter-atelier: clamp(20px, 3.4vw, 40px);
+
+    /* §2.2 measures 60–112px of section padding. v3's 132px cap was the top of
+       nothing in that set. */
+    --rhythm: clamp(64px, 7vw, 104px);
+    --rhythm-tight: clamp(40px, 4.4vw, 64px);
+
+    --font-micro: "Instrument Sans", ui-sans-serif, system-ui, -apple-system,
+      "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif;
+  }
+}
+
+@layer base {
+  /* --- Headline metrics ------------------------------------------------
+     §7.5: the reference brands set headings at 100–500 weight, 32–62px, and
+     with h1 ≈ h2 (Dierre: both 32px). v3 got the weight right (400) and the
+     size wrong in both directions — a 30px data default on the section heads
+     and 80px on the display token. Tracking follows FritsJurgens' measured
+     −0.054em at 56px; −0.03em is the readable floor at 38px. */
+  .json-module h1,
+  .json-module h2,
+  .json-module .json-card h3,
+  .json-module .json-card-title,
+  .json-module .json-title {
+    font-family: var(--font-display-atelier);
+    font-weight: 400;
+    letter-spacing: -0.028em;
+    line-height: 1.08;
+  }
+
+  /* The eyebrow is a micro-label, not a headline. §3.3: no brand uses an
+     accent colour here, and v3's clay-on-paper measured 1.93:1. It is now a
+     muted grey at 11px with 0.2em tracking — the size does the work. */
+  .json-module .json-eyebrow,
+  .atelier-label {
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-400);
+  }
+
+  .json-module .json-body {
+    color: var(--ink-500);
+    font-size: clamp(0.9375rem, 0.9rem + 0.18vw, 1.0625rem);
+    line-height: 1.72;
+  }
+
+  /* --- Buttons ---------------------------------------------------------
+     §5.1: Dierre's is 64px tall, radius 0, 11px uppercase w700, filled with
+     #2c2c2c; Rimadesio's is a 36px pill. Neither is gold. This takes Dierre's
+     proportions at a slightly lower height so the hero pair still fits a
+     520px band, and drops the pill radius to square. */
+  .button,
+  .header-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    padding: 0 clamp(20px, 2.2vw, 34px);
+    border-radius: 0;
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    transition: background-color 220ms ease, color 220ms ease,
+      border-color 220ms ease;
+  }
+
+  .button.primary,
+  .header-button {
+    background: var(--ink-900);
+    border-color: var(--ink-900);
+    color: var(--paper-100);
+  }
+
+  .button.primary:hover,
+  .header-button:hover {
+    background: transparent;
+    color: var(--ink-900);
+  }
+}
+
+@layer layout {
+  /* --- One ground ------------------------------------------------------
+     §3.4: dark is a substrate, not a mood block every third screen. The four
+     tinted panels v3 alternated (#FBFAF6 / #F4F1EA) made the page read as a
+     series of slides. Bands are now transparent over a single warm-paper body
+     and are divided by hairlines only — the same technique as
+     FritsJurgens' `--fj-color-border-base: #1b1b1b0f`. */
+  body {
+    background-color: var(--paper-100);
+  }
+
+  .json-module.is-quiet,
+  .json-module.is-continued {
+    background-color: transparent;
+  }
+
+  /* A dark band needs a dark ground. theme.css paints every module with
+     `background-color: var(--section-bg, var(--paper))`; a section marked
+     `is-dark` without an authored `--section-bg` therefore came out white
+     while `.json-module.is-dark { color: #fff }` kept its white ink. On
+     /products/ the material band printed white-on-white — measured: section
+     background rgb(251,250,247), heading colour rgb(255,255,255). */
+  .json-module.is-dark {
+    background-color: var(--section-bg, var(--ink-900));
+  }
+
+  /* Muted ink is a light-ground value: #69727a measures 4.69:1 on the paper
+     but 3.35:1 on the dark band, where it was used for the standfirst under
+     "What the Face Is Made Of". A dark section flips the muted step to a
+     light grey instead of carrying the paper value across. */
+  .json-module.is-dark {
+    --ink-400: #b9c0c3;
+    --ink-300: #aeb5b8;
+  }
+
+  .json-module {
+    padding-block: var(--rhythm);
+  }
+
+  .json-module + .json-module {
+    border-top: 1px solid var(--line-hair);
+  }
+
+}
+
+@layer components {
+  /* --- Section head: title left, standfirst right ---------------------
+     Layer note: site.css sets `.json-section-head { max-width: 46rem;
+     margin-bottom: var(--space-6) }` in ITS components layer, which outranks
+     anything written in this sheet's layout layer — measured at 1440 the gap
+     under the head was still 100.8px while this file asked for 52px. Same
+     trap as the title metrics below; the rule lives here for that reason. */
+
+  .json-module .json-section-head {
+    max-width: none;
+    /* v3 runs the head as a two-row grid with a 72px row gap so the eyebrow
+       floats well above the title. Measured on /about/ the head was 315px tall
+       for an 18px label and an 84px title — the gap alone was most of it. A
+       micro-label belongs next to its headline, not on another floor. */
+    row-gap: clamp(10px, 1.2vw, 16px);
+    column-gap: clamp(24px, 3.4vw, 56px);
+    margin-bottom: clamp(28px, 3.4vw, 52px);
+    padding-bottom: clamp(16px, 1.8vw, 24px);
+    border-bottom: 1px solid var(--line-hair);
+  }
+
+  .json-section-head .json-body {
+    max-width: 42ch;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: var(--ink-400);
+  }
+
+  /* ---- 0. Masthead -----------------------------------------------------
+     §2.2: header height across the reference brands sits well under 90px and
+     the bar is a paper strip, not a floating card. The brand is the locked-up
+     bitmap: the wordmark is set by the mark itself, so the only thing this
+     layer decides is the box it sits in. */
+
+  .site-header .header-inner {
+    min-height: 68px;
+  }
+
+  /* The vector CHUNHUI lockup is 2071x558 = 3.711:1. The box follows that
+     ratio (176x47.4 inside a 48px box) so the mark is not letterboxed; 176px
+     replaces the old 132px Chinese/English bitmap slot. */
+  .site-header .brand-logo {
+    width: 176px;
+    max-width: 176px;
+    height: 48px;
+  }
+
+  .site-header .nav a {
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  /* ---- 0b. The Products dropdown --------------------------------------
+     §8 of the market report asks for two entry paths: find by product, find by
+     style. The bar had neither — `hasChildren: true` sat in the data file with
+     no consumer, so the only way into a category was to open /products/ first
+     and then read the filter row.
+
+     The panel opens on hover and on focus-within, not on click: there is no
+     button, no aria-expanded and no JavaScript involved, so it cannot get out
+     of sync with an open state and it still works with scripting off. That is
+     the same construction FritsJurgens and VOLA use, and neither brand ships a
+     mega-menu.
+
+     Positioning is relative to `.nav-item`, so the panel hangs under its own
+     trigger rather than under the bar. */
+
+  .site-header .nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .site-header .nav-panel {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%) translateY(-4px);
+    min-width: 15rem;
+    padding: 14px 0;
+    background: var(--paper-100, #fbfaf6);
+    border: 1px solid var(--line-hair, rgba(20, 24, 27, 0.1));
+    /* The panel is a surface, so it lifts — but by 1px of ink, not a drop
+       shadow stack. §7.1: none of the six reference brands draws a 1px hard
+       frame or a heavy shadow anywhere on a card. */
+    box-shadow: 0 18px 40px -28px rgba(20, 24, 27, 0.45);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 160ms ease, transform 160ms ease, visibility 0s linear 160ms;
+    z-index: 30;
+  }
+
+  .site-header .nav-item.has-children:hover .nav-panel,
+  .site-header .nav-item.has-children:focus-within .nav-panel {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+    transition: opacity 160ms ease, transform 160ms ease, visibility 0s;
+  }
+
+  /* A 12px bridge under the trigger, so the 4px travel between the link and
+     the panel does not drop the hover on the way down. */
+  .site-header .nav-item.has-children::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 12px;
+  }
+
+  .site-header .nav-panel ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-header .nav-panel a,
+  .site-header .nav-panel-label {
+    display: block;
+    padding: 6px 18px;
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--ink-500, #5a6469);
+  }
+
+  .site-header .nav-panel a:hover,
+  .site-header .nav-panel a:focus-visible {
+    color: var(--ink-900, #14181b);
+    background: rgba(20, 24, 27, 0.04);
+  }
+
+  /* Group label: it names the family, it is not a destination. Set in the same
+     type as its children but at lower contrast, so it reads as a heading over
+     the run rather than a disabled link. */
+  .site-header .nav-panel-label {
+    color: var(--ink-400);
+    letter-spacing: 0.16em;
+    padding-top: 12px;
+  }
+
+  .site-header .nav-panel-label:first-child {
+    padding-top: 6px;
+  }
+
+  /* ---- 0a. Section title metrics --------------------------------------
+     These CANNOT live in the layout layer. The cascade order declared at
+     site.css:11 is `tokens, base, layout, components, utilities`, so a
+     components-layer rule beats a layout-layer rule no matter how specific
+     the latter is — v2's `.json-section-head > .json-title` (0,2,0, in
+     components) was overriding a (0,4,0) rule written in layout, which is why
+     the measured titles stayed at v2's 46.6px while this sheet claimed
+     37.6px. Measured, not guessed: every heading was probed through CDP. */
+  .json-module:not(.is-hero):not(.is-page-banner) .json-title,
+  .json-section-head > .json-title,
+  .json-scenario-copy .json-title {
+    font-size: clamp(1.7rem, 1.25rem + 1.5vw, 2.35rem);
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+    color: var(--ink-900);
+    text-wrap: balance;
+  }
+
+  /* Dark bands carry their own ink. The title-colour rule above resolves to
+     `var(--ink-900)` at (0,4,0), which outranks the `--title-color: #ffffff`
+     that a dark section passes in through its inline custom properties — so
+     "Finish Decor" printed near-black on the walnut photograph. Re-stating the
+     colour at (0,5,0) lets the section keep its own ink. */
+
+  .json-module.is-dark:not(.is-hero):not(.is-page-banner) .json-title,
+  .json-module.is-dark .json-scenario-copy .json-title {
+    color: var(--title-color, #fff);
+  }
+
+  /* ---- 0. The display face, taken back from the serif ------------------
+     v2 declares `.json-title { font-family: var(--font-editorial) }` in THIS
+     layer, and v2's base layer also puts h1/h2 on the serif. A token change
+     alone does not outrank a direct declaration at the same layer, so the
+     family is re-stated here with a selector that wins on specificity:
+     `.json-module .json-title` (0,2,0) over `.json-title` (0,1,0), and the
+     bare `h1, h2` in v2's base layer loses to any class selector regardless
+     of layer order. */
+  .json-module .json-title,
+  .json-module h1,
+  .json-module h2,
+  .json-module h3,
+  .footer-cta .json-title,
+  .footer-cta-copy .json-title {
+    font-family: var(--font-display-atelier);
+    font-weight: 400;
+    letter-spacing: -0.028em;
+  }
+
+  /* ---- 1. Hero: the room, with the copy on the photograph --------------
+     §7.2 ①: the first screen must be a complete residential interior in which
+     the door is clearly visible but not isolated on white. §4.3 records the
+     two ways the reference brands put type on that picture — Dierre's frosted
+     glass box, Rimadesio's absolutely positioned caption at the bottom left
+     with the h2 pushed down to 24px. v3 chose neither: it split the band 47/53
+     and printed the copy on an opaque ivory plate, so the photograph only ever
+     showed as a right-hand column and the first screen read as a brochure
+     cover rather than a room.
+
+     v4 takes Rimadesio's shape: one full-bleed photograph, copy anchored to
+     the bottom left over a gradient that is strong where the words are and
+     gone where the image is worth looking at. No plate, no split, no second
+     copy of the image. */
+
+  .json-module.is-hero.has-bg-image {
+    /* A banner is the first screen, not a teaser clipped by the viewport.
+       The header is sticky and in flow, so subtracting its height makes the
+       band end exactly at the fold. `vh` is the fallback for browsers that do
+       not know `svh`; the saved header height (68px) must stay in sync with
+       the token block. */
+    min-height: calc(100vh - var(--header-h));
+    min-height: calc(100svh - var(--header-h));
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+    padding-block: 0;
+    background-position: center 42%;
+    /* Two scrims, because the copy has two edges to clear.
+
+       The bottom-weighted one is v4's original and it only does work at the
+       foot of the band: its stops run 0.76 → 0.08 by 62% height, which is the
+       middle of the picture — exactly where the breadcrumb and the eyebrow sit.
+       Measured with the copy hidden so the sample is background only, the
+       brightest pixel behind the breadcrumb came out at luminance 0.59
+       (/products/), 0.73 (/applications/), 0.45 (/about/), 0.78 (/support/) and
+       0.68 (/contact/). White at 0.72 alpha over those measures 1.44, 1.24,
+       1.74, 1.19 and 1.31 to 1 — the trail and its "/" separators were
+       effectively invisible on three of the five banner pages.
+
+       So the copy column gets its own angled scrim, but a scrim alone is the
+       wrong tool: measured against the crumb's own 24px box, the alpha that
+       clears 4.5:1 on the darkest banner (/applications/, brightest pixel
+       luminance 0.30) is 0.86 at the frame — which paints the left half of
+       every banner into a black column and throws away the photograph the v4
+       pass bought. What actually needs to clear the floor is the type, not the
+       whole band, so the veil is split: a light band scrim (0.56 → 0) that
+       keeps the room readable, plus a local ink pad directly behind each run
+       of copy (see .json-module-copy > :is(...)::before below). The pad is the
+       Dierre frosted-glass box from §4.3, in the form the copy already had.
+       Measured result: worst pixel behind the crumb clears 4.5:1 on all five
+       banner routes while the photograph keeps its mid-tones. */
+    background-image: linear-gradient(
+        100deg,
+        rgba(10, 12, 14, 0.56) 0%,
+        rgba(10, 12, 14, 0.42) 34%,
+        rgba(10, 12, 14, 0.14) 58%,
+        rgba(10, 12, 14, 0) 74%
+      ),
+      linear-gradient(
+        to top,
+        rgba(10, 12, 14, 0.76) 0%,
+        rgba(10, 12, 14, 0.38) 34%,
+        rgba(10, 12, 14, 0.08) 62%,
+        rgba(10, 12, 14, 0.18) 100%
+      ),
+      var(--section-image, none);
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+
+  /* The home band is the one hero europe.css gives an ID rule to
+     (`.json-module.is-hero.is-page-banner#home-hero`, 92svh–900px). An ID
+     alone does not beat it: both have one ID, and the old selector carries
+     more classes. Match that specificity with the same ID plus all three
+     module classes so this later rule wins. */
+  #home-hero.json-module.is-hero.has-bg-image {
+    min-height: calc(100vh - var(--header-h));
+    min-height: calc(100svh - var(--header-h));
+  }
+
+  .json-module.is-hero.has-bg-image > .json-module-inner {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    display: grid;
+  }
+
+  .json-module.is-hero.has-bg-image .json-hero-grid.is-banner-only {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    min-height: 100%;
+    padding-bottom: clamp(44px, 6vw, 84px);
+    row-gap: 0;
+  }
+
+  .json-module.is-hero.has-bg-image .json-module-copy {
+    /* The band is marked data-surface="dark" because a photograph sits behind
+       it, but v3 re-declared light tokens on the copy so the ivory plate would
+       read. There is no plate now, so the copy takes the dark-surface tokens
+       and the photograph's own gradient does the contrast work. */
+    --ink: #ffffff;
+    --ink-2: #f0f0ef;
+    --muted: rgba(255, 255, 255, 0.8);
+    --line: rgba(255, 255, 255, 0.22);
+    --line-strong: rgba(255, 255, 255, 0.4);
+    max-width: 46rem;
+    display: grid;
+    align-content: end;
+    gap: clamp(14px, 1.6vw, 22px);
+    padding: 0 var(--gutter-atelier);
+    background: none;
+    color: #fff;
+    z-index: 2;
+  }
+
+  /* Opaque, not 0.72. A translucent step trades contrast for the photograph
+     showing through, and this band is white type on a picture: at 0.72 the
+     scrim would have to reach 0.65 before the trail cleared 4.5:1, which is a
+     darker band than solid white at 0.55. Solid type plus a lighter scrim wins
+     on both counts — the words are legible and the picture stays readable. */
+  .json-module.is-hero.has-bg-image .json-module-copy .breadcrumbs,
+  .json-module.is-hero.has-bg-image .json-module-copy .breadcrumbs a {
+    color: #fff;
+  }
+
+  /* The separator is punctuation, so it stays a step back — but "a step back"
+     on a photograph has to be a lightness change, not an opacity change:
+     dropping the alpha is exactly what made the trail vanish. */
+  .json-module.is-hero.has-bg-image .json-module-copy .breadcrumbs > span[aria-hidden="true"] {
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .json-module.is-hero.has-bg-image .json-module-copy .breadcrumbs a:hover {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .json-module.is-hero.has-bg-image .json-module-copy > .json-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8em;
+    margin: 0;
+    font-size: 0.6875rem;
+    letter-spacing: 0.24em;
+    color: #fff;
+  }
+
+  /* The second hero action sits on the photograph, where a 0.32 border
+     disappeared against the pale floor. A 0.55 border plus a thin ink veil
+     keeps the label legible without turning the pair into two solid blocks. */
+  .json-module.is-hero.has-bg-image .json-module-copy .button.secondary,
+  .json-module.is-hero.has-bg-image .json-module-copy .button.outline {
+    border-color: rgba(255, 255, 255, 0.55);
+    background: rgba(12, 14, 16, 0.28);
+    color: #fff;
+  }
+
+  .json-module.is-hero.has-bg-image .json-module-copy .button.secondary:hover,
+  .json-module.is-hero.has-bg-image .json-module-copy .button.outline:hover {
+    border-color: #fff;
+    background: rgba(12, 14, 16, 0.5);
+    color: #fff;
+  }
+
+  .json-module.is-hero.has-bg-image .json-module-copy > .json-eyebrow::before {
+    content: "";
+    width: 28px;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.5);
+  }
+
+  .json-module.is-hero.has-bg-image .json-module-copy > .json-title {
+    font-family: var(--font-display-atelier);
+    font-weight: 400;
+    font-size: clamp(2.35rem, 1.4rem + 3.6vw, 4.35rem);
+    line-height: 1.02;
+    letter-spacing: -0.038em;
+    color: #fff;
+  }
+
+  .json-module.is-hero.has-bg-image .json-module-copy > .json-body,
+  .json-module.is-hero.has-bg-image .json-module-copy > .json-subtitle {
+    max-width: 48ch;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.82);
+  }
+
+  .json-module.is-hero.has-bg-image .json-button-row {
+    margin-top: clamp(6px, 1.2vw, 16px);
+    gap: 12px;
+  }
+
+  /* On a photograph the primary inverts: white plate, ink label. §5.1's
+     "dark filled, square" button is the light-ground default; on the hero the
+     same geometry in white is what Dierre and Lualdi both do. */
+  .json-module.is-hero.has-bg-image .button.primary {
+    background: #fff;
+    border-color: #fff;
+    color: var(--ink-900);
+  }
+
+  .json-module.is-hero.has-bg-image .button.primary:hover {
+    background: transparent;
+    color: #fff;
+  }
+
+  .json-module.is-hero.has-bg-image .button.secondary,
+  .json-module.is-hero.has-bg-image .button.secondary.dark,
+  .json-module.is-hero.has-bg-image .button.outline {
+    background: transparent;
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #fff;
+  }
+
+  .json-module.is-hero.has-bg-image .button.secondary:hover,
+  .json-module.is-hero.has-bg-image .button.outline:hover {
+    background: #fff;
+    border-color: #fff;
+    color: var(--ink-900);
+  }
+
+  @media (max-width: 899px) {
+    .json-module.is-hero.has-bg-image {
+      /* Same fold-to-fold rule on a phone: the band's bottom meets the
+         viewport bottom, not a fraction of it. */
+      min-height: calc(100vh - var(--header-h));
+      min-height: calc(100svh - var(--header-h));
+      align-content: stretch;
+    }
+
+    .json-module.is-hero.has-bg-image .json-module-copy {
+      padding: 0 var(--gutter-atelier);
+      height: auto;
+      align-self: end;
+    }
+
+    .site-header .brand-logo {
+      width: 160px;
+      max-width: 160px;
+      height: 44px;
+    }
+  }
+
+  /* ---- 1b. CTA photo bands: ink first, image second -------------------
+     The hero scrims above protect a copy column at the bottom-left of a tall
+     image. A CTA band is different: its heading, body, buttons and (on
+     /about/) form labels can sit across the full width near the top. The
+     generic `.json-module.has-bg-image` rule in europe.css leaves only 0.38
+     opacity there, which made the right-hand copy nearly disappear under the
+     bright photographs. These bands take a near-opaque ink veil instead: the
+     photograph stays as ~12–14% texture, and white copy clears 4.5:1 even over
+     a pure-white source pixel. The light `.module-cta-form.is-continued` on
+     /products/ has no `has-bg-image`, so it is intentionally not matched. */
+  .json-module.module-cta.has-bg-image,
+  .json-module.module-cta-action-band.has-bg-image,
+  .json-module.module-cta-band.has-bg-image,
+  .json-module.module-cta-form.has-bg-image {
+    background-image: linear-gradient(
+        180deg,
+        rgba(20, 24, 27, 0.88) 0%,
+        rgba(20, 24, 27, 0.86) 52%,
+        rgba(20, 24, 27, 0.9) 100%
+      ),
+      var(--section-image, none);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+
+  /* ---- 1c. 404: a deliberate ink page, not a grey wash ---------------- */
+  .json-module.not-found-module.is-hero {
+    min-height: calc(100vh - var(--header-h));
+    min-height: calc(100svh - var(--header-h));
+    display: grid;
+    align-content: center;
+    padding-block: 0;
+    background-color: var(--ink-900);
+    background-image: radial-gradient(
+      ellipse at 50% 40%,
+      rgba(185, 168, 136, 0.14) 0%,
+      rgba(185, 168, 136, 0.05) 38%,
+      rgba(20, 24, 27, 0) 68%
+    );
+    color: var(--paper-100);
+  }
+
+  .not-found-module h1 {
+    color: #fff;
+  }
+
+  .not-found-module .json-subtitle {
+    color: rgba(251, 250, 247, 0.78);
+  }
+
+  .not-found-module .not-found-code {
+    color: #b9a888;
+  }
+
+  /* ---- 2. Category mosaic: three portrait plates ----------------------
+     §4.1: portrait (3/4, 4/5, 2/3) is the working ratio for this category;
+     Rimadesio uses 3/4 more than any other. §4.4: no brand zooms a plate on
+     hover. v3 ran a two-up with the second column pushed down 72px — a
+     magazine spread gesture that also made the sixth tile sit alone. Three
+     columns carry the six families as two even rows and let the portrait
+     crop do the work. */
+
+  .module-category-mosaic .json-card-grid,
+  .module-category-mosaic .json-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(14px, 1.8vw, 26px);
+  }
+
+  .module-category-mosaic .json-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+
+  .module-category-mosaic .json-card:nth-child(2n),
+  .module-category-mosaic .json-card:nth-child(1) {
+    transform: none;
+  }
+
+  .module-category-mosaic .json-card-media,
+  .module-category-mosaic .json-card:nth-child(1) .json-card-media {
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    background: var(--paper-200);
+  }
+
+  .module-category-mosaic .json-card-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: none;
+  }
+
+  /* The gesture is a rule change, not a movement: Rimadesio grows a 1px
+     underline from 0 to 100%, Lualdi shifts the ink. */
+  .module-category-mosaic .json-card:hover .json-card-media img,
+  .module-category-mosaic .json-card:focus-within .json-card-media img {
+    transform: none;
+  }
+
+  .module-category-mosaic .json-card-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
+    padding: clamp(12px, 1.4vw, 18px) 0 0;
+    margin-top: 14px;
+    border-top: 1px solid var(--line-hair);
+  }
+
+  .module-category-mosaic .json-card:hover .json-card-body {
+    border-top-color: var(--ink-900);
+  }
+
+  .module-category-mosaic .json-card-body h3,
+  .module-category-mosaic .json-card-body .json-card-title {
+    margin: 0;
+    font-family: var(--font-display-atelier);
+    font-size: clamp(1.02rem, 0.96rem + 0.4vw, 1.3rem);
+    font-weight: 400;
+    letter-spacing: -0.018em;
+    line-height: 1.2;
+    color: var(--ink-900);
+  }
+
+  .module-category-mosaic .json-card-icon-wrap {
+    color: var(--ink-300);
+  }
+
+  /* The family name sits above the tile's own title: "Interior Doors" is the
+     question the visitor arrived with, "Flush & Minimal" is the answer they
+     scan for second. Weight and size are deliberately below the title so the
+     hierarchy stays title-first.
+
+     The box is reserved on every tile, empty or not. Only the first tile of a
+     run carries text, and a span that collapses to zero height on the other
+     five would raise their titles by one line — the row would read as six
+     captions sitting at four different heights. min-height holds the slot. */
+  .module-category-mosaic .json-card-kicker {
+    grid-column: 1 / -1;
+    order: -1;
+    display: block;
+    min-height: 1.05em;
+    margin-bottom: 7px;
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-400);
+  }
+
+  .module-category-mosaic .json-card-icon-wrap svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .module-category-mosaic .json-module-inner::after {
+    display: none;
+  }
+
+  /* ---- 3. Key advantages: the Dierre spec strip -----------------------
+     §7.2: Dierre has an icon strip with no round plate, no tint and no radius
+     — a bare 36px line glyph, a near-invisible vertical rule between columns,
+     and a caption under it. §7.4: the caption runs three lines (glyph →
+     uppercase label → one sentence of body). site.css already removed the
+     gold pill; what it left was a centred column of four bare icons with a
+     bottom hairline each, which reads as a row of footnotes rather than a
+     specification. This makes it four columns divided by vertical hairlines,
+     left-aligned, with the label at micro size — the shape the report
+     measured. */
+
+  .module-icon-strip .json-grid.json-tile-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    border-top: 0;
+  }
+
+  /* The strip used to print two parallel rules: the section head's own
+     bottom hairline plus a border-top on every card, with a 100px gap
+     between them. Measured at 1440: head bottom at y=180, cards at y=281.
+     The head hairline is the only rule; the cards keep just the vertical
+     dividers that make it read as a specification row. */
+
+  .module-icon-strip .json-section-head {
+    margin-bottom: clamp(22px, 2.8vw, 36px);
+  }
+
+  .module-icon-strip .json-tile-grid .json-card {
+    align-items: flex-start;
+    text-align: left;
+    border-top: 0;
+    border-bottom: 0;
+    border-right: 1px solid var(--line-hair);
+    padding: 0 clamp(14px, 1.8vw, 26px);
+  }
+
+  .module-icon-strip .json-tile-grid .json-card:first-child {
+    padding-left: 0;
+  }
+
+  .module-icon-strip .json-tile-grid .json-card:last-child {
+    border-right: 0;
+    padding-right: 0;
+  }
+
+  .module-icon-strip .json-tile-grid .json-card-body {
+    align-items: flex-start;
+    gap: 10px;
+    padding: clamp(18px, 2.2vw, 28px) 0 0;
+  }
+
+  .module-icon-strip .json-tile-grid .json-card-icon-wrap {
+    margin-bottom: 2px;
+    color: var(--ink-700);
+  }
+
+  .module-icon-strip .json-tile-grid .json-card-icon-wrap .icon {
+    width: 32px;
+    height: 32px;
+    stroke-width: 1.25;
+  }
+
+  .module-icon-strip .json-tile-grid .json-card-body h3 {
+    min-height: 0;
+    color: var(--ink-900);
+    font-family: var(--font-micro);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    line-height: 1.4;
+    text-align: left;
+  }
+
+  .module-icon-strip .json-tile-grid .json-card:hover {
+    border-color: var(--line-hair);
+  }
+
+  /* ---- 4. Product features: two material boards -----------------------
+     §4.1: Rimadesio also runs 16/9 and 3/2 for material spreads; a 4/3 board
+     of a veneer face is the one place a landscape crop is right, because the
+     subject is the surface rather than the object. */
+
+  .module-feature-showcase .json-card-grid,
+  .module-feature-showcase .json-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(16px, 2.4vw, 36px);
+  }
+
+  .module-feature-showcase .json-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding-top: 0;
+  }
+
+  .module-feature-showcase .json-card-media {
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--paper-200);
+  }
+
+  .module-feature-showcase .json-card-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: none;
+  }
+
+  .module-feature-showcase .json-card:hover .json-card-media img {
+    transform: none;
+  }
+
+  .module-feature-showcase .json-card-body {
+    padding-top: clamp(12px, 1.4vw, 18px);
+    margin-top: 14px;
+    border-top: 1px solid var(--line-hair);
+  }
+
+  .module-feature-showcase .json-card-body h3,
+  .module-feature-showcase .json-card-body .json-card-title {
+    font-family: var(--font-display-atelier);
+    font-weight: 400;
+    font-size: clamp(1rem, 0.94rem + 0.36vw, 1.28rem);
+    letter-spacing: -0.018em;
+    color: var(--ink-900);
+    margin: 0 0 6px;
+  }
+
+  .module-feature-showcase .json-card-body p {
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    color: var(--ink-400);
+    margin: 0;
+  }
+
+  /* ---- 5. Finish band: the material ladder ----------------------------
+     §3.4: a dark band is a substrate, and Rimadesio uses one about a quarter
+     of the time. This is the page's only dark band and it holds the six
+     finishes, so the swatches are set as a ladder of tall bars rather than
+     v3's 72px framed squares — a bar reads as a sample, a square reads as an
+     icon. */
+
+  .module-finish-decor .json-module-inner {
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    padding-top: clamp(24px, 3vw, 40px);
+  }
+
+  .module-finish-decor .json-section-head {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .module-finish-decor .json-section-head .json-title {
+    color: #fff;
+  }
+
+  .module-finish-decor .json-section-head .json-body {
+    color: rgba(255, 255, 255, 0.66);
+  }
+
+  .module-finish-decor .json-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .module-finish-decor .json-finish-swatches {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: clamp(10px, 1.4vw, 20px);
+    margin-top: clamp(20px, 2.6vw, 34px);
+  }
+
+  .module-finish-decor .json-swatch {
+    width: auto;
+    min-width: 0;
+    display: grid;
+    gap: 10px;
+  }
+
+  .module-finish-decor .json-swatch-chip {
+    height: clamp(84px, 11vw, 132px);
+    border-radius: 0;
+    box-shadow: none;
+    outline: 1px solid rgba(255, 255, 255, 0.12);
+    outline-offset: -1px;
+  }
+
+  .module-finish-decor .json-swatch-label {
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  /* ---- 6. Inquiry: the ledger ----------------------------------------- */
+
+  .module-inquiry-form-split .json-module-inner,
+  .module-inquiry-form-split .json-form-split {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(28px, 4.4vw, 80px);
+  }
+
+  .module-inquiry-form-split .json-section-head {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .module-inquiry-form-split .json-grid-media {
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    background: var(--paper-200);
+  }
+
+  /* The <picture> wrapper has to carry the height too. img.html writes an
+     inline `aspect-ratio` on the <img>, and with `height: 100%` against a
+     zero-height picture the image measured 474x0 — the band reserved 631px
+     and painted nothing. Measured through CDP, not assumed. */
+  .module-inquiry-form-split .json-grid-media picture {
+    display: block;
+    height: 100%;
+  }
+
+  .module-inquiry-form-split .json-grid-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .module-inquiry-form-split label {
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-400);
+    display: block;
+    margin-bottom: 7px;
+  }
+
+  .module-inquiry-form-split input,
+  .module-inquiry-form-split select,
+  .module-inquiry-form-split textarea {
+    border: 0;
+    border-bottom: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: transparent;
+    padding: 10px 2px;
+    font-size: 1rem;
+    transition: border-color 200ms ease;
+  }
+
+  /* §3.3: the accent is a rule, never a text colour — and a focus ring is a
+     rule, so it takes ink rather than clay. */
+  .module-inquiry-form-split input:focus,
+  .module-inquiry-form-split select:focus,
+  .module-inquiry-form-split textarea:focus {
+    outline: none;
+    border-bottom-color: var(--ink-900);
+  }
+
+  .module-inquiry-form-split button[type="submit"] {
+    /* site.css gives `.json-form > .button` a full-row width and
+       grid-column:1/-1; justify-self alone does not undo those. */
+    grid-column: auto;
+    width: auto;
+    justify-self: start;
+    margin-top: 10px;
+    min-height: 50px;
+    padding: 0 34px;
+    background: var(--ink-900);
+    border: 1px solid var(--ink-900);
+    border-radius: 0;
+    color: var(--paper-100);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    transition: background 220ms ease, color 220ms ease;
+  }
+
+  .module-inquiry-form-split button[type="submit"]:hover {
+    background: transparent;
+    color: var(--ink-900);
+  }
+
+  /* ---- 8. Application scenario: picture left, copy right -------------- */
+
+  .module-scenario-application .json-scenario-split {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: clamp(24px, 3.4vw, 56px);
+    align-items: center;
+  }
+
+  .module-scenario-application .json-scenario-media {
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    background: var(--paper-200);
+  }
+
+  .module-scenario-application .json-scenario-media picture {
+    display: block;
+    height: 100%;
+  }
+
+  .module-scenario-application .json-scenario-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .module-scenario-application .json-scenario-copy {
+    display: grid;
+    align-content: center;
+    gap: clamp(10px, 1.2vw, 16px);
+  }
+
+  .module-scenario-application .json-scenario-heading {
+    font-family: var(--font-display-atelier);
+    font-weight: 400;
+    font-size: clamp(1.2rem, 1.06rem + 0.6vw, 1.6rem);
+    letter-spacing: -0.02em;
+    color: var(--ink-900);
+    margin: 0;
+  }
+
+  .module-scenario-application .json-scenario-text {
+    margin: 0;
+    max-width: 40ch;
+    color: var(--ink-400);
+    font-size: 0.9375rem;
+    line-height: 1.68;
+  }
+
+  /* ---- 9. New product strip: five door plates -------------------------
+     The five launch cards are 1:2 product shots on white. A 1:2 plate is the
+     honest crop for them — a 3/4 box would cut the head and foot off every
+     door — and five across is the density the band is for. */
+
+  .module-new-product-launch .json-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(12px, 1.6vw, 22px);
+  }
+
+  .module-new-product-launch .json-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .module-new-product-launch .json-card-media {
+    aspect-ratio: 1 / 2;
+    overflow: hidden;
+    background: var(--paper-200);
+  }
+
+  .module-new-product-launch .json-card-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: none;
+  }
+
+  .module-new-product-launch .json-card:hover .json-card-media img {
+    transform: none;
+  }
+
+  .module-new-product-launch .json-card-body {
+    padding-top: 12px;
+    margin-top: 12px;
+    border-top: 1px solid var(--line-hair);
+  }
+
+  .module-new-product-launch .json-card-body h3 {
+    font-family: var(--font-micro);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-700);
+    margin: 0;
+  }
+
+  /* ---- 10. Footer colophon -------------------------------------------- */
+
+  .site-footer .footer-brand,
+  .site-footer .footer-brand-line {
+    font-family: var(--font-display-atelier);
+    font-weight: 400;
+    letter-spacing: -0.018em;
+  }
+
+  /* ---- 10a. Material band: give the swatches one media height ----------
+     The five cards in `material-craftsmanship` mix two kinds of media: three
+     are colour chips with no intrinsic size, two are photographs that size
+     themselves. Nothing pinned the box, so the media measured 161 / 161 / 161 /
+     135 / 199 px across the row and everything below it moved with it — the
+     icons sat at 185 / 185 / 185 / 159 / 223 and the headings at 233 / 233 /
+     233 / 207 / 271. A five-card row where three columns agree and two do not
+     reads as a rendering fault, not as a rhythm.
+
+     Pinning the media box is what makes the row align: the chip becomes a block
+     of the same height as the photographs, and every card's icon, title and
+     body land on the same baseline. The photographs are cropped by `cover`
+     rather than letterboxed, because a material close-up has no subject that a
+     centre crop can lose. */
+  /* The three material cards are the photograph plus its name. No panel, no
+     icon and no copy box: the face itself has to be the whole card. */
+  .module-material-showcase .json-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .module-material-showcase .json-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .module-material-showcase .json-card-media {
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    background: var(--paper-200);
+  }
+
+  .module-material-showcase .json-card-media img,
+  .module-material-showcase .json-card-media span {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .module-material-showcase .json-card-body {
+    display: block;
+    padding: 18px 0 0;
+  }
+
+  .module-material-showcase .json-card-body h3 {
+    min-height: 0;
+  }
+
+  /* ---- 11. Product index: the last rounded control --------------------- */
+
+  /* §5.1 measures radius 0 on Dierre's controls and §7.1 finds no 1px card
+     frame on any of the six reference brands, but the filter chips were still
+     pills and the product cards still carried a hairline box. The chips go
+     square and adopt the same 11px uppercase micro-label as the masthead, so
+     the index reads as one control language with the rest of the site. */
+  .json-filter-pill {
+    min-height: 34px;
+    padding: 0 14px;
+    border-radius: 0;
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .module-product-grid .json-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* Product cards are now image and name only; the former 24px padding and
+     two-line heading floor would leave a gap under a shorter label. */
+  .module-product-grid .json-card-body {
+    padding: 16px 0 0;
+    gap: 0;
+  }
+
+  .module-product-grid .json-card-body h3 {
+    min-height: 0;
+  }
+
+  /* The media slot and the photograph must agree on a ratio, or `cover` eats the
+     ends of the door. The vendor plates are 2:3; the slot was 4:5, so `cover`
+     sliced roughly a sixth off the top and bottom of every product — a door
+     whose head or bottom rail is missing reads as a cropped photo, not a
+     product. The slot is 2:3 to match, and `contain` means the whole leaf is
+     always visible even if a future plate arrives in a different shape. The
+     plate already carries its own paper margin, so `contain` letterboxes onto
+     that same paper instead of inventing a new band. */
+  .module-product-grid .json-card-media {
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    /* The vendor plates carry their own paper ground, rgb(250,249,245). The slot
+       is painted the same colour rather than --paper-200, so contain
+       letterboxes onto a seamless field instead of framing every door in a
+       visible grey rectangle. */
+    background: #faf9f5;
+  }
+
+  .module-product-grid .json-card-media img {
+    object-fit: contain;
+    object-position: center;
+    background: transparent;
+  }
+
+  /* The category cards above the grid use the same plates, so they get the same
+     treatment: match the plate's ratio and never crop the leaf. */
+  .module-category-cards .json-card-media,
+  .module-product-series .json-card-media {
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    background: #faf9f5;
+  }
+
+  .module-category-cards .json-card-media img,
+  .module-product-series .json-card-media img {
+    object-fit: contain;
+    object-position: center;
+  }
+
+  .module-product-grid .json-card:hover .json-card-media img,
+  .module-product-grid .json-card:focus-within .json-card-media img {
+    transform: none;
+  }
+
+  .module-product-grid .json-card-body h3 {
+    font-family: var(--font-display-atelier);
+    font-size: clamp(1rem, 0.94rem + 0.3vw, 1.1875rem);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  /* ---- 12. Application spaces: one plate height ------------------------ */
+  /* card-ratio.html gives a 3/4 slot to any source at or below 1.05 aspect
+     and `auto` to everything wider, so a mixed set produced a ragged row:
+     the 1.01 hotel shot became 3/4 while the 1.10 and 1.11 plates kept their
+     natural height. Pinning the slot fixes the row without touching the data. */
+  .module-application-grid .json-card-media {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background: var(--paper-200);
+  }
+
+  .module-application-grid .json-card-media img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    aspect-ratio: auto !important;
+  }
+
+  .module-application-grid .json-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+@layer utilities {
+  /* v3's reveal is kept — it is a fade, not a scroll library, and §4.4's
+     finding is about zoom and parallax, not about a 500ms opacity ramp. */
+  .atelier-reveal {
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+  }
+
+  .atelier-reveal.is-in {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .atelier-reveal,
+    .atelier-reveal.is-in {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+
+    .button,
+    .module-inquiry-form-split button[type="submit"] {
+      transition: none;
+    }
+  }
+
+  /* ---- Breakpoints ----------------------------------------------------
+     §2.3: the reference set is 640 / 768 / 1024 / 1280. Below 1024 the
+     three-up mosaic becomes two-up, the spec strip becomes two columns of
+     two, and the five-up strip becomes three; below 640 everything is one
+     column except the spec strip, which stays two because four single icons
+     stacked is 400px of nothing. */
+
+  @media (max-width: 1023px) {
+    .module-category-mosaic .json-card-grid,
+    .module-category-mosaic .json-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .module-icon-strip .json-grid.json-tile-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: clamp(20px, 3vw, 32px);
+    }
+
+    .module-icon-strip .json-tile-grid .json-card:nth-child(2n) {
+      border-right: 0;
+      padding-right: 0;
+    }
+
+    .module-icon-strip .json-tile-grid .json-card:nth-child(2n + 1) {
+      padding-left: 0;
+    }
+
+    .module-new-product-launch .json-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .module-finish-decor .json-finish-swatches {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .module-inquiry-form-split .json-module-inner,
+    .module-inquiry-form-split .json-form-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .module-scenario-application .json-scenario-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 639px) {
+    .module-category-mosaic .json-card-grid,
+    .module-category-mosaic .json-grid,
+    .module-feature-showcase .json-card-grid,
+    .module-feature-showcase .json-grid,
+    .module-material-showcase .json-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .module-new-product-launch .json-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .module-finish-decor .json-finish-swatches {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .module-finish-decor .json-swatch-chip {
+      height: 64px;
+    }
+
+    .module-icon-strip .json-tile-grid .json-card-body {
+      padding-top: 16px;
+    }
+  }
+
+  /* ---- The dropdown inside the drawer -------------------------------
+     Below 1040px the bar is a drawer, so there is no hover and no room for a
+     floating panel: the children become an indented run of rows under their
+     parent. They are always visible rather than collapsible — the drawer is
+     already a deliberate act, and a second disclosure inside it is a click
+     that buys nothing at this size. */
+  @media (max-width: 1040px) {
+    .site-header .nav-item {
+      display: block;
+      width: 100%;
+    }
+
+    /* site.css opens the drawer by animating max-height from 0 to a fixed
+       32rem. That figure was measured against six bare links; with the Products
+       and About children counted the drawer is taller than 32rem, so the budget
+       clipped the last two links and — because the drawer had no overflow —
+       there was no way to scroll to them. The ceiling moves out of the way and
+       scrolling takes over, so the height stays a real constraint only on a
+       screen too short to hold the menu at all. */
+    .site-header .nav[data-open="true"] {
+      max-height: calc(100svh - var(--header-h-compact, 68px) - 8px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .site-header .nav-item.has-children::after {
+      display: none;
+    }
+
+    .site-header .nav-panel {
+      position: static;
+      transform: none;
+      min-width: 0;
+      padding: 0 0 8px;
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+      opacity: 1;
+      visibility: visible;
+      transition: none;
+    }
+
+    .site-header .nav-item.has-children:hover .nav-panel,
+    .site-header .nav-item.has-children:focus-within .nav-panel {
+      transform: none;
+    }
+
+    .site-header .nav-panel a,
+    .site-header .nav-panel-label {
+      padding: 9px 0 9px 16px;
+      font-size: var(--fs-7, 0.8125rem);
+      letter-spacing: 0.08em;
+      /* The phone panel opens on paper, so it takes the desktop pair of
+         values: #5a6469 for the destinations and #69727a for the group
+         label. It previously used ink-400/ink-300 here, and ink-300 on
+         paper measures 2.48:1 — the label was unreadable rather than quiet. */
+      color: var(--ink-500, #5a6469);
+    }
+
+    .site-header .nav-panel-label {
+      padding-top: 6px;
+      padding-bottom: 2px;
+      color: var(--ink-400);
+    }
+
+    .site-header .nav-panel a:hover,
+    .site-header .nav-panel a:focus-visible {
+      background: transparent;
+      color: var(--ink-900);
+    }
+  }
+}
+
+/* ==========================================================================
+   Garofoli-inspired pass (2026-12-16)
+   Home and About move to one white editorial ground, centered section heads,
+   a six-room mosaic with labels over the plates, and single-image bands.
+   Kept in the components layer so it outranks v4's base/layout rules while
+   still leaving the dark finish / CTA / footer bands intact.
+   ========================================================================== */
+@layer components {
+  body.page-home,
+  body.page-about {
+    background-color: #fff;
+  }
+
+  .page-home .json-module:not(.is-dark):not(.is-hero),
+  .page-about .json-module:not(.is-dark):not(.is-hero) {
+    border-top: 0;
+    padding-block: clamp(64px, 7vw, 112px);
+    background-color: #fff;
+  }
+
+  .page-home .json-module:not(.is-dark):not(.is-hero) > .json-module-inner > .json-section-head,
+  .page-about .json-module:not(.is-dark):not(.is-hero) > .json-module-inner > .json-section-head {
+    display: block;
+    margin-bottom: clamp(32px, 4vw, 56px);
+    padding-bottom: 0;
+    border-top: 0;
+    border-bottom: 0;
+    text-align: center;
+  }
+
+  .page-home .json-module:not(.is-dark):not(.is-hero) > .json-module-inner > .json-section-head .json-eyebrow,
+  .page-about .json-module:not(.is-dark):not(.is-hero) > .json-module-inner > .json-section-head .json-eyebrow {
+    margin-bottom: 14px;
+  }
+
+  .page-home .json-module:not(.is-dark):not(.is-hero) > .json-module-inner > .json-section-head .json-body,
+  .page-about .json-module:not(.is-dark):not(.is-hero) > .json-module-inner > .json-section-head .json-body {
+    max-width: 58ch;
+    margin: 16px auto 0;
+  }
+
+  /* Home: the collection is a calm six-card wall, not a shelf of framed cards. */
+  .page-home .module-category-mosaic .json-grid {
+    gap: clamp(18px, 2.2vw, 30px);
+  }
+
+  @media (min-width: 1024px) {
+    .page-home .module-category-mosaic .json-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(12px, 1.4vw, 20px);
+    }
+  }
+
+  /* Home: the five doors sit on bare white, without the cream mount baked into
+     the old vendor JPEGs. The card is no longer a framed plate. */
+  .page-home .module-category-mosaic .json-card-media,
+  .page-home .module-category-mosaic .json-card:nth-child(1) .json-card-media {
+    aspect-ratio: 4 / 5;
+    /* No clipping: the cutouts keep a transparent margin, so the enlarged door
+       can step a few pixels past its window without touching the caption. */
+    overflow: visible;
+    background-color: transparent;
+    background-image: none;
+  }
+
+  .page-home .module-category-mosaic .json-card-media img {
+    object-fit: contain;
+    object-position: center;
+    transform-origin: 50% 50%;
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  /* Pointer hover and keyboard focus grow the door; the tile and its caption
+     stay put so the row never reflows. */
+  .page-home .module-category-mosaic .json-card:hover .json-card-media img,
+  .page-home .module-category-mosaic .json-card:focus-within .json-card-media img {
+    transform: scale(1.1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-home .module-category-mosaic .json-card-media img {
+      transition: none;
+      will-change: auto;
+    }
+
+    .page-home .module-category-mosaic .json-card:hover .json-card-media img,
+    .page-home .module-category-mosaic .json-card:focus-within .json-card-media img {
+      transform: none;
+    }
+  }
+
+  .page-home .module-category-mosaic .json-card-body {
+    display: block;
+    margin-top: 0;
+    padding-top: 18px;
+    border-top: 0;
+    text-align: center;
+  }
+
+  .page-home .module-category-mosaic .json-card-kicker,
+  .page-home .module-category-mosaic .json-card-body::before {
+    display: none;
+  }
+
+  .page-home .module-category-mosaic .json-card-body h3 {
+    font-size: clamp(0.9rem, 0.6rem + 0.45vw, 1.05rem);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  /* Six rooms as a full-bleed three-up mosaic; labels sit on the photograph
+     the way Garofoli labels its solutions. The plate is 5:4 instead of the
+     old 4:5 so the room sets are not cut down to door slivers. */
+  .module-application-spaces .json-grid,
+  .page-applications .module-application-grid .json-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .module-application-spaces .json-card,
+  .page-applications .application-tile {
+    position: relative;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: #d8d2c8;
+    box-shadow: none;
+  }
+
+  .module-application-spaces .json-card-media,
+  .page-applications .application-tile .json-card-media {
+    position: relative;
+    aspect-ratio: 5 / 4;
+    overflow: hidden;
+    background: #d8d2c8;
+  }
+
+  .module-application-spaces .json-card-media picture,
+  .module-application-spaces .json-card-media img,
+  .page-applications .application-tile .json-card-media picture,
+  .page-applications .application-tile .json-card-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .module-application-spaces .json-card-media::after,
+  .page-applications .application-tile .json-card-media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 50%, rgba(10, 12, 14, 0.64) 0%, rgba(10, 12, 14, 0.48) 62%, rgba(10, 12, 14, 0.38) 100%);
+    transition: background-color 240ms ease;
+  }
+
+  .module-application-spaces .json-card:hover .json-card-media::after,
+  .page-applications .application-tile:hover .json-card-media::after {
+    background: radial-gradient(ellipse at 50% 50%, rgba(10, 12, 14, 0.72) 0%, rgba(10, 12, 14, 0.56) 62%, rgba(10, 12, 14, 0.44) 100%);
+  }
+
+  .module-application-spaces .json-card-body,
+  .page-applications .application-tile .json-card-body {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 18px;
+    border: 0;
+    background: transparent;
+    pointer-events: none;
+  }
+
+  .module-application-spaces .json-card-body h3,
+  .page-applications .application-tile .json-card-body h3 {
+    min-height: 0;
+    margin: 0;
+    color: #fff;
+    font-family: var(--font-micro);
+    font-size: clamp(0.82rem, 0.55rem + 0.55vw, 1rem);
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    line-height: 1.1;
+    text-align: center;
+    text-shadow: 0 1px 16px rgba(0, 0, 0, 0.55), 0 1px 2px rgba(0, 0, 0, 0.45);
+    text-transform: uppercase;
+  }
+
+  .module-application-spaces .json-card-link,
+  .page-applications .application-tile .json-card-link {
+    z-index: 3;
+  }
+
+  .page-applications .json-section-head {
+    display: block;
+    border-top: 0;
+    border-bottom: 0;
+    text-align: center;
+  }
+
+  /* The material swatch must fill its whole card: the <picture> wrapper is
+     the missing 100%-height link that produced the pale strip underneath. */
+  .module-material-showcase .json-card-media {
+    aspect-ratio: 4 / 3;
+    box-shadow: inset 0 0 0 1px rgba(27, 32, 36, 0.14);
+  }
+
+  .module-material-showcase .json-card-media picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Contact / product form photographs now sit in a 16:9 frame; the new
+     landscape sources are 3:2, so only a narrow top/bottom trim remains. */
+  .module-contact-form-split .json-grid-media > .json-media,
+  .module-cta-form .json-grid-media > .json-media {
+    aspect-ratio: 16 / 9;
+  }
+
+  /* About: no boxed cards, no icon rows. Editorial columns and one wide
+     workshop image carry the page. */
+  /* Every photo on the About page is one wide plate. The responsive media
+     grid below 640px otherwise forces two tracks, which left a lone workshop
+     photo at half width with an empty column beside it. */
+  .page-about .json-grid-media {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-about .module-split-introduction .json-grid-media {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 36px;
+    align-items: start;
+  }
+
+  /* Owner 2026-12-18: stop cropping the workshop photos. The first photo
+     (the sanding close-up) enlarges into the top-left 2x2 block and every
+     photo renders at its natural 16:9 ratio — no aspect-ratio frame and no
+     object-fit trimming. Five 16:9 sources + one enlarged 2x2 lead tile the
+     grid without leftover holes, so the collage stays flush. */
+  .page-about .module-split-introduction .json-grid-media > .json-media {
+    aspect-ratio: auto;
+    overflow: visible;
+  }
+
+  .page-about .module-split-introduction .json-grid-media > .json-media img {
+    height: auto;
+    object-fit: contain;
+  }
+
+  .page-about .module-split-introduction .json-grid-media > .json-media:first-child {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+
+  @media (max-width: 900px) {
+    .page-about .module-split-introduction .json-grid-media {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    .page-about .module-split-introduction .json-grid-media {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .page-about .module-split-introduction .json-grid-media > .json-media:first-child {
+      grid-column: auto;
+      grid-row: auto;
+    }
+  }
+
+  .page-about .module-advantage-cards .json-card,
+  .page-about .module-team-service-cards .json-card,
+  .page-about .module-global-market .json-card {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .page-about .module-advantage-cards .json-card-icon-wrap,
+  .page-about .module-global-market .json-card-icon-wrap {
+    display: none;
+  }
+
+  .page-about .module-advantage-cards .json-grid,
+  .page-about .module-global-market .json-grid {
+    gap: clamp(28px, 4vw, 56px);
+  }
+
+  .page-about .module-advantage-cards .json-card-body,
+  .page-about .module-global-market .json-card-body {
+    padding: 20px 0 0;
+    border-top: 1px solid var(--line-hair);
+  }
+
+  .page-about .module-advantage-cards .json-card h3,
+  .page-about .module-global-market .json-card h3 {
+    margin-bottom: 10px;
+    font-size: 1.1rem;
+    letter-spacing: 0;
+  }
+
+  .page-about .module-team-service-cards .json-card-body {
+    padding: 18px 0 0;
+  }
+
+  /* About: the workshop statement is now a centred sentence with no photo. */
+  .page-about .module-split-introduction .json-section-head {
+    max-width: 760px;
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .page-about .module-split-introduction .json-body {
+    max-width: 54ch;
+    margin-inline: auto;
+  }
+
+  /* About: six decisions shown as one connected workflow rather than six
+     loose cards. The step circles sit on a continuous rail; at tablet the rail
+     becomes six hairline-topped cells, and at phone it turns vertical. */
+  .page-about .module-advantage-cards .json-section-head {
+    text-align: center;
+  }
+
+  .page-about .module-advantage-cards .json-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0;
+    border-top: 0;
+    counter-reset: about-step;
+  }
+
+  .page-about .module-advantage-cards .json-card {
+    position: relative;
+    padding: 0 24px 0 0;
+    counter-increment: about-step;
+  }
+
+  .page-about .module-advantage-cards .json-card::after {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    top: 17px;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--line-hair);
+  }
+
+  .page-about .module-advantage-cards .json-card::before {
+    content: counter(about-step, decimal-leading-zero);
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-bottom: 22px;
+    border: 1px solid var(--line-hair);
+    border-radius: 50%;
+    background: var(--paper-100);
+    color: var(--ink-400);
+    font-family: var(--font-micro);
+    font-size: 0.625rem;
+    letter-spacing: 0.12em;
+    line-height: 1;
+  }
+
+  .page-about .module-advantage-cards .json-card-body {
+    padding: 0;
+    border-top: 0;
+  }
+
+  .page-about .module-advantage-cards .json-card h3 {
+    margin-bottom: 8px;
+    font-size: 1.05rem;
+    line-height: 1.25;
+  }
+
+  .page-about .module-advantage-cards .json-card p {
+    margin: 0;
+    color: var(--ink-500);
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+
+  @media (max-width: 1000px) {
+    .page-about .module-advantage-cards .json-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 40px 28px;
+    }
+
+    .page-about .module-advantage-cards .json-card {
+      padding: 0;
+    }
+
+    .page-about .module-advantage-cards .json-card::after {
+      display: none;
+    }
+
+    .page-about .module-advantage-cards .json-card::before {
+      margin-bottom: 16px;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .page-about .module-advantage-cards .json-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .page-about .module-advantage-cards .json-card {
+      padding: 0 0 30px 52px;
+    }
+
+    .page-about .module-advantage-cards .json-card::before {
+      position: absolute;
+      left: 0;
+      top: -2px;
+      margin: 0;
+    }
+
+    .page-about .module-advantage-cards .json-card::after {
+      display: block;
+      top: 34px;
+      bottom: 0;
+      left: 16px;
+      right: auto;
+      width: 1px;
+      height: auto;
+    }
+
+    .page-about .module-advantage-cards .json-card:last-child {
+      padding-bottom: 0;
+    }
+
+    .page-about .module-advantage-cards .json-card:last-child::after {
+      display: none;
+    }
+  }
+
+  /* Support process: with the copy and icons gone, the five step numbers and
+     names are the whole module and need no leftover tile chrome. */
+  .module-process-timeline .json-card,
+  .module-process-steps .json-card {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  @media (max-width: 900px) {
+    .module-application-spaces .json-grid,
+    .page-applications .module-application-grid .json-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 639px) {
+    .module-application-spaces .json-card-body h3,
+    .page-applications .application-tile .json-card-body h3 {
+      font-size: 0.95rem;
+      letter-spacing: 0.08em;
+    }
+
+    .page-home .json-module:not(.is-dark):not(.is-hero),
+    .page-about .json-module:not(.is-dark):not(.is-hero) {
+      padding-block: 56px;
+    }
+  }
+}

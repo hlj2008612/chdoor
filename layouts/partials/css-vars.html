@@ -1,0 +1,30 @@
+{{- /*
+  Rewrite every url(...) reference inside a CSS custom-property string so the
+  background images declared in data/page_modules.yaml point at processed
+  assets instead of the raw files that used to live under static/.
+
+  The data files are content, not code: hundreds of sections used to carry the
+  same "--section-image: url('/images/demo/2800-960.png')". Editing all of them
+  would have been a migration with no upside, so the rewrite happens at render
+  time.
+
+  Params:
+    css     the raw cssVars string
+    width   target width for the background image, defaults to 1600
+*/ -}}
+{{- $css := .css | default "" -}}
+{{- $width := .width | default 1600 -}}
+{{- $out := $css -}}
+{{- if $css -}}
+  {{- range findRE `url\(\s*['"]?[^)'"]+['"]?\s*\)` $css -}}
+    {{- $match := . -}}
+    {{- $inner := replaceRE `^url\(\s*['"]?` "" $match -}}
+    {{- $inner = replaceRE `['"]?\s*\)$` "" $inner -}}
+    {{- $inner = trim $inner " " -}}
+    {{- $processed := partial "asset-url.html" (dict "path" $inner "width" $width) -}}
+    {{- if ne $processed $inner -}}
+      {{- $out = replace $out $match (printf "url('%s')" $processed) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

@@ -1,0 +1,9 @@
+/public/
+/resources/
+/.cache/
+/node_modules/
+/.hugo_build.lock
+/.env*
+*.log
+Thumbs.db
+.DS_Store

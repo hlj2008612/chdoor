@@ -1,0 +1,4278 @@
+/* ============================================================================
+   Door site design system
+   ----------------------------------------------------------------------------
+   Loaded after theme.css and intentionally the last word on tokens, typography,
+   accessibility, and responsive behaviour. theme.css keeps owning the component
+   geometry; this file owns the system.
+
+   Layer order is declared once here so every later rule can rely on it.
+   ========================================================================== */
+
+@layer tokens, base, layout, components, utilities;
+
+/* ---------------------------------------------------------------------------
+   0. Self-hosted webfont
+   ---------------------------------------------------------------------------
+   Declared outside every layer so it wins over any later `font-family`
+   fallback ordering. Two subsets, one variable axis (400-700): the browser
+   downloads ~30 KB for Latin and only fetches the latin-ext file when a
+   character outside U+0000-00FF actually appears.
+
+   `font-display: swap` is deliberate. The headline is the first thing on the
+   page; a 300 ms block would trade a font flash for a blank hero, and the
+   fallback is a system sans of similar width, so the swap is a small shift
+   rather than a reflow. preload tags live in baseof.html. */
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/fonts/instrument-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/fonts/instrument-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,
+    U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---------------------------------------------------------------------------
+   1. Tokens
+   ------------------------------------------------------------------------ */
+@layer tokens {
+  :root {
+    /* Colour ------------------------------------------------------------- */
+    --paper: #ffffff;
+    --soft: #f7f6f3;
+    --soft-2: #f1efea;
+    --ink: #1b2024;
+    --ink-2: #2f3841;
+    --muted: #5f6a75;
+    --line: rgba(27, 32, 36, 0.12);
+    --line-strong: rgba(27, 32, 36, 0.2);
+
+    /* Brand. --accent is a fill colour only: at #B8894F it reaches 3.12:1 on
+       white, below the 4.5:1 WCAG AA floor for body text. --accent-ink is the
+       darkened sibling that is safe for text on light backgrounds (5.1:1). */
+    --accent: #b8894f;
+    --accent-ink: #8a6234;
+    --accent-dark: #20272b;
+    --accent-soft: rgba(184, 137, 79, 0.12);
+    /* Text placed ON the accent fill. Near-black on the gold reaches 5.26:1;
+       white on it only reaches 3.12:1 and fails AA for button labels. */
+    --on-accent: #1b2024;
+
+    /* Elevation ---------------------------------------------------------- */
+    --shadow-sm: 0 1px 2px rgba(27, 32, 36, 0.06), 0 1px 3px rgba(27, 32, 36, 0.05);
+    --shadow: 0 4px 12px rgba(27, 32, 36, 0.07), 0 12px 32px rgba(27, 32, 36, 0.06);
+    --shadow-lg: 0 12px 32px rgba(27, 32, 36, 0.1), 0 32px 64px rgba(27, 32, 36, 0.08);
+
+    /* Type --------------------------------------------------------------- */
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+      Arial, "Noto Sans", sans-serif;
+    /* Display face: a self-hosted grotesque, not a system serif.
+       ---------------------------------------------------------------------
+       The Europe edition opened with Palatino, on the theory that a serif
+       headline is the cheapest way to stop a materials brand from reading like
+       a template. Fetching the production CSS of seven European door and
+       interior-system brands (Dierre, Rimadesio, Lualdi, Garofoli,
+       FritsJurgens, VOLA, Eclisse) showed the theory is backwards for this
+       category: five of six set their headlines in a licensed grotesque
+       (Suisse Intl, Founders Grotesk, TheSans, ITC Avant Garde, Mulish,
+       Montserrat). The one apparent exception, Rimadesio, ships a
+       `h1..h6{font-family:Times New Roman...}` rule that a later rule
+       overrides to `suisse-intl-light-xl` — the serif is dead code there.
+       Lualdi's Sabon is confined to `<i>` pull-quotes.
+
+       Instrument Sans is the free stand-in: a low-contrast neo-grotesque with
+       a single-storey `a`-free, closed-aperture look that sits much closer to
+       Suisse Intl than Palatino ever did. It ships as one variable woff2 per
+       subset (400-700 on one axis), so the whole weight range costs two
+       requests and ~41 KB total, and the site gains no third-party request
+       because the files are vendored into assets/fonts/.
+
+       The stack still degrades safely: anything without the webfont falls
+       through to the system sans rather than to a serif, so a failed font
+       request changes the texture of the page but never its voice. CJK names
+       stay in the stack because the brand wordmark and any Chinese content
+       still have to render.
+
+       To go back to the serif, set this one token to the old Palatino stack. */
+    --font-display: "Instrument Sans", ui-sans-serif, system-ui, -apple-system,
+      "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
+      "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --font-heading: var(--font-display);
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+    /* Modular scale, 1.25 ratio, fluid between 360px and 1440px. */
+    --fs-1: clamp(2.25rem, 1.55rem + 3.1vw, 3.75rem); /* 36 → 60 */
+    --fs-2: clamp(1.75rem, 1.35rem + 1.75vw, 2.5rem); /* 28 → 40 */
+    --fs-3: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem); /* 22 → 28 */
+    --fs-4: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem); /* 18 → 21 */
+    --fs-5: 1rem;
+    --fs-6: 0.875rem;
+    /* 0.8125rem (13px) rather than 0.78rem (12.48px): the eyebrow/kicker is the
+       smallest text on the page and it is UPPERCASE with wide tracking, which
+       costs legibility twice over. 13px keeps the small-caps label feel and stops
+       the label from being the one thing a visitor has to squint at. */
+    --fs-7: 0.8125rem;
+
+    --lh-tight: 1.1;
+    --lh-snug: 1.35;
+    --lh-body: 1.65;
+    --measure: 68ch;
+
+    /* Page geometry is defined here, in the design system, and NOT in the
+       legacy stylesheet that also declares these names. The legacy values were
+       1360px for the header/footer shell and 1500px for page content, so at a
+       1920px viewport the nav started at x=280 while every band under it
+       started at x=210: a 70px stagger down the whole site, plus a third width
+       from the 1500px authored in data/page_modules.yaml. One shell width now
+       drives header, footer, and every module band. Bands may still ask for a
+       NARROWER inner width via --container (a few reading-width sections do);
+       they can no longer ask for a wider one.
+
+       1200, not 1440. Measured across the seven European door brands, the
+       content container is 1140–1200px and the text column occupies 79–83% of
+       a 1440 viewport — Dierre went out of its way to narrow 1440 down to 1140,
+       Lualdi sits at 1200. At 1440 this page's inner column measured 91% of the
+       viewport, i.e. the text ran nearly edge to edge, which is the layout
+       signature of a catalogue site rather than a showroom.
+
+       1200 lands the column at exactly 83% of 1440 — the top of the reference
+       range — so the three-up card row still fits without reflowing (three
+       411px cards became three 384px cards), while the page gains 120px of
+       margin per side that the photographs can no longer claim.
+
+       The shell only ever caps the page grid; photographs can still go
+       full-bleed through `is-full-bleed`, so the 80/100 split (text narrow,
+       image full) is preserved. */
+    --site-shell-container: 1200px;
+    --site-page-container: 1200px;
+    --site-content-container: 1040px;
+    /* One gutter, multiplied by two in the width math (see layout/`.container`).
+       The old pair of numbers -- 28px subtracted once -- produced 14px of actual
+       page padding at desktop while a phone got a correct 20px, so the wider the
+       screen the less air the content had. A fluid gutter also stops every band
+       from being edge-to-edge on a 1600px monitor: at 1440 the canvas is already
+       capped, so the gutter is what makes the white space scale.
+
+       Capped at 48px rather than 64px: the reference brands run 15–40px of
+       desktop gutter, and 64px was doing the opposite of its job — it shrank
+       the usable column while the container stayed wide, so the page read as a
+       wide layout with thin margins instead of a narrow layout with generous
+       ones. */
+    --site-gutter: clamp(20px, 3.4vw, 48px);
+    --site-mobile-gutter: 20px;
+
+    /* Header chrome ------------------------------------------------------
+       The header used to paint `color-mix(--paper 88%)`. That read as a
+       chameleon rule: one surface serving two opposite backdrops. Every route
+       opens on a near-black full-bleed hero, so in light mode it composited to
+       pure white cutting a hard edge into the photograph; in dark mode
+       `--paper` is #131619, colder than the hero under it, so the bar stuck to
+       the hero and lost its boundary entirely. Both symptoms are one defect.
+
+       These are independent constants now. The bar is warm ivory in both
+       schemes and does NOT follow prefers-color-scheme: the only brand asset is
+       a dark-ink lockup, and an ivory surface is the one ground that keeps it
+       readable in either scheme. #fbfaf6 rather than #ffffff — the difference
+       is 1.02:1, invisible as a number, plainly visible against warm wood
+       photography, where pure white reads as electric.
+
+       --header-surface is the one surface. An earlier revision made the top
+       state a 92%-ivory veil with a bottom fade to transparent, on the theory
+       that the bar would dissolve into the hero photograph. Measurement killed
+       that theory: `.site-header` is `position: sticky`, which keeps it IN FLOW
+       — the hero starts at y=76, directly below the bar, never behind it. Pixel
+       sampling at y=74 gave rgb(255,255,255) in light mode and rgb(23,26,29) in
+       dark, i.e. the fade was compositing over the BODY, not over the photo. In
+       light mode that happened to land on near-white and looked like nothing; in
+       dark mode it dragged the ivory bar's bottom 23px down toward a near-black
+       body and left a grey smudge along its lower edge. A translucent bar only
+       means something when content passes beneath it, and that is the scrolled
+       state, which is opaque on purpose. So the top state is solid, and the two
+       states differ only by elevation. */
+    --header-surface: #fbfaf6;
+    --header-h: 68px;
+    --header-h-compact: 68px;
+
+    /* The vector CHUNHUI lockup is 2071x558 = 3.711:1. Both boxes keep that
+       ratio as near as a whole-pixel height allows (176x47.4 and 160x43.1), so
+       `contain` fits it without cropping or letterboxing. */
+    --brand-logo-width: 176px;
+    --brand-logo-height: 48px;
+    --brand-logo-mobile-width: 160px;
+    --brand-logo-mobile-height: 44px;
+    --brand-logo-fit: contain;
+
+    /* Rhythm ------------------------------------------------------------- */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+    --space-8: 4rem;
+    --space-9: 6rem;
+
+    /* Section rhythm: three tiers so a long page reads as statement →
+       evidence → conversion instead of eleven identical bands. */
+    --section-pt: 88px;
+    --section-pb: 88px;
+    --section-pt-loud: 120px;
+    --section-pb-loud: 120px;
+    --section-pt-quiet: 72px;
+    --section-pb-quiet: 72px;
+    /* Ceiling applied to the authored --pt/--pb at narrow widths. Chosen so it
+       never binds on a desktop (9.5vw at 1440px is 137px, above the loudest
+       authored 120px) and never collapses a band on a phone (48px floor). */
+    --section-pt-cap: clamp(48px, 9.5vw, 168px);
+    --section-pb-cap: clamp(48px, 9.5vw, 168px);
+
+    /* Shape -------------------------------------------------------------- */
+    --radius-sm: 6px;
+    --radius: 10px;
+    --radius-lg: 16px;
+    --radius-pill: 999px;
+
+    /* Motion ------------------------------------------------------------- */
+    --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+    /* Expo-out used to front-load every rule that wasn't a plain hover. Across
+       the seven reference brands the curves are conspicuously plain: Rimadesio
+       and FritsJurgens use `cubic-bezier(.4,0,.2,1)` (the Tailwind ease-in-out
+       default) 42 and 14 times respectively, Dierre and Lualdi use bare `ease`
+       and `ease-out`, and not one ships an expo/back/circ curve. Expo-out reads
+       as "product animation"; the site is meant to read as a catalogue that
+       happens to move.
+
+       Kept as a separate token rather than folded into --ease so the two can
+       still diverge later, but it now carries the reference curve. */
+    --ease-out-expo: cubic-bezier(0.4, 0, 0.2, 1);
+    --dur-fast: 140ms;
+    --dur: 200ms;
+    --dur-quick: 160ms;
+    /* 450ms, not 260ms. Hover feedback stays fast (140-200ms above), but
+       anything that moves a block — a card's border, a rule growing under a
+       heading, a reveal — runs at the pace Rimadesio and Dierre use for
+       transforms (500ms). At 260ms a
+       450px-wide underline snaps rather than draws, and the difference between
+       "reacting" and "moving" disappears. */
+    --dur-move: 450ms;
+    --dur-reveal: 560ms;
+    --dur-cinema: 1600ms;
+
+    /* Surfaces ------------------------------------------------------------
+       Four semantic grounds instead of nine hand-authored hex pairs. The
+       authored set is #F8F4EE x27, #FFFFFF x18, #2B2119 x13, plus six
+       one-offs; measured neighbouring deltas inside that set are 1.07-1.12:1,
+       i.e. a surface change alone is NOT a visible section boundary. These
+       tokens exist so the palette has four names instead of nine values, and
+       they are always paired with a rhythm change — never used alone. */
+    --surface-paper: #fbfaf6;
+    --surface-soft: #f4f1ea;
+    --surface-raise: #ffffff;
+    --surface-ink: #1b2024;
+
+    /* Type tiers ----------------------------------------------------------
+       The site rendered exactly two heading sizes: 56px on the hero and 30px
+       on every one of the other nine h2s. Four tiers restore a hierarchy the
+       eye can read: display (page statement), band (section title), group
+       (card / sub-block), body, meta. */
+    --type-display: clamp(2.5rem, 1.5rem + 4.6vw, 5rem);
+    --type-band: clamp(1.75rem, 1.1rem + 2.4vw, 3rem);
+    --type-group: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+    --type-body: clamp(0.9375rem, 0.9rem + 0.15vw, 1.0625rem);
+    --type-meta: 0.8125rem;
+
+    /* Section rhythm, three named tiers. Adjacent bands must never take the
+       same tier — that was the single biggest reason nine blocks read as one
+       undifferentiated stack. These are the source of truth; the padding
+       tokens below derive from them instead of being frozen pixel values, so
+       the whole page breathes with the viewport. */
+    --rhythm-tight: clamp(40px, 5vw, 56px);
+    --rhythm: clamp(64px, 8vw, 104px);
+    --rhythm-wide: clamp(88px, 11vw, 152px);
+
+    /* The floor for a section statement. The authored --title-size bottoms out
+       at 30px (12 bands), which on a 1440px canvas is barely above the 21px card
+       headings — a band title has to clear its own cards by a visible margin or
+       the page has no rank. Fluid, so a phone does not get a 34px heading. */
+    --type-statement: clamp(1.5rem, 1.15rem + 1.1vw, 2.375rem);
+
+    /* Shape ---------------------------------------------------------------
+       Media is cut at a larger radius than chrome, so a photograph reads as a
+       plate set into the page while a tile stays a tile.
+
+       --radius-card is 0, and --card-radius is declared as an alias.
+       ---------------------------------------------------------------------
+       Two names for one concept had drifted apart: 66 sections in
+       data/page_modules.yaml author `--card-radius` (nine of them `0px`), while
+       five rules here read `var(--radius-card)` (10px) and theme.css reads a
+       third name, `--site-card-radius`. The authored 0px therefore never
+       applied — every card on the home page has been rendering at 10px since
+       the section data was written, which is exactly the kind of bug that
+       looks fixed because the intent is recorded in the data.
+
+       Both names are now declared with the same value so neither reader can
+       drift again, and the value is 0: of the seven European door brands
+       fetched, four use no radius at all and the rest top out at 8px. A
+       rounded white card on an ivory page is the "generic B2B" tell. */
+    --radius-media: 14px;
+    --radius-card: 0px;
+    --card-radius: 0px;
+
+    /* Elevation, re-derived. The authored set carried seven near-identical
+       "large warm blur" shadows (0 16px 38px rgba(43,33,25,.08) x42 etc.),
+       which is why every card looked like the same object. Elevation is now
+       earned: flat at rest, lifted on hover and focus. */
+    --shadow-hairline: 0 1px 2px rgba(27, 32, 36, 0.04);
+    --shadow-lift: 0 18px 40px -12px rgba(27, 32, 36, 0.18);
+    /* One step above --shadow-lift, for the pointer-over state of a card. Two
+       shadows, not one larger blur: a tight contact shadow plus a wide soft one
+       is what reads as the object lifting off the page, while a single blur just
+       reads as a bigger halo. */
+    --shadow-lift-strong: 0 2px 6px rgba(27, 32, 36, 0.06), 0 26px 52px -16px rgba(27, 32, 36, 0.26);
+    --shadow-ink-edge: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+
+    /* Error colour. --accent is a brand fill and a wrong answer must not borrow
+       it: red carries "this is broken" in a way warm gold cannot. #b3261e on
+       --paper measures 7.0:1, so it is legal as text and as a 1px border. */
+    --danger: #b3261e;
+    --danger-soft: rgba(179, 38, 30, 0.12);
+
+    /* A gold line for rules and dividers — --accent itself is a 3.12:1 fill
+       and cannot be used for anything the eye must resolve at 1px. */
+    --accent-line: rgba(184, 137, 79, 0.3);
+
+    /* Icons drawn as masks so they inherit currentColor. A data: URI is allowed
+       by the site's own CSP (img-src 'self' data:), so this adds no request and
+       no inline <style>. */
+    --icon-inquiry: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z'/%3E%3C/svg%3E");
+
+    color-scheme: light dark;
+  }
+
+  /* Dark mode. The site already used dark bands, so the language exists; this
+     only extends it to the page canvas. --accent brightens to stay legible. */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #131619;
+      --soft: #191d21;
+      --soft-2: #1f2429;
+      --ink: #e8eaec;
+      --ink-2: #cfd4d9;
+      --muted: #9aa4ae;
+      --line: rgba(255, 255, 255, 0.14);
+      --line-strong: rgba(255, 255, 255, 0.24);
+      --accent: #d0a063;
+      --accent-ink: #d9b078;
+      --accent-dark: #0e1113;
+      --accent-soft: rgba(208, 160, 99, 0.16);
+      --on-accent: #1b2024;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+      --surface-paper: #131619;
+      --surface-soft: #191d21;
+      --surface-raise: #1f2429;
+      --surface-ink: #0f1214;
+      --shadow-hairline: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-lift: 0 18px 40px -12px rgba(0, 0, 0, 0.55);
+      --accent-line: rgba(208, 160, 99, 0.32);
+    }
+
+    /* A section paints its own background from the page data, and that colour
+       does not follow the theme. When the authored background is light, the
+       dark-mode text tokens would land light-on-light (~1.1:1), so the whole
+       token set is restored to its light-surface values inside that subtree.
+       `data-surface` is computed at build time by layouts/partials/surface.html
+       because CSS cannot inspect where a colour came from. */
+    .json-module[data-surface="light"] {
+      --paper: #ffffff;
+      --soft: #f7f6f3;
+      --soft-2: #f1efea;
+      --ink: #1b2024;
+      --ink-2: #2f3841;
+      --muted: #5f6a75;
+      --line: rgba(27, 32, 36, 0.12);
+      --line-strong: rgba(27, 32, 36, 0.2);
+      --accent: #b8894f;
+      --accent-ink: #8a6234;
+      --accent-soft: rgba(184, 137, 79, 0.12);
+      --on-accent: #1b2024;
+      --shadow-sm: 0 1px 2px rgba(27, 32, 36, 0.06), 0 1px 3px rgba(27, 32, 36, 0.05);
+      --shadow: 0 4px 12px rgba(27, 32, 36, 0.07), 0 12px 32px rgba(27, 32, 36, 0.06);
+      --shadow-lg: 0 12px 32px rgba(27, 32, 36, 0.1), 0 32px 64px rgba(27, 32, 36, 0.08);
+      --surface-paper: #fbfaf6;
+      --surface-soft: #f4f1ea;
+      --surface-raise: #ffffff;
+      --surface-ink: #1b2024;
+      --shadow-hairline: 0 1px 2px rgba(27, 32, 36, 0.04);
+      --shadow-lift: 0 18px 40px -12px rgba(27, 32, 36, 0.18);
+      --accent-line: rgba(184, 137, 79, 0.3);
+    }
+
+    /* The product detail page has no data-section, so it can never receive the
+       data-surface marker above; it is a single legacy surface. Its own text is
+       hard-coded dark (#241d17, #4b4035) and its cards are hard-coded cream
+       (#fbf7ef, #fff9ef). When the shell tokens went dark, the panels stayed
+       cream while the copy that follows --ink went light, so the hero kicker,
+       lede and feature list rendered light-on-cream at roughly 1.2:1. Pinning
+       this subtree to the light token set keeps the legacy surface whole. */
+    .door-product-reference-shell {
+      --paper: #fbf7ef;
+      --soft: #f6efe3;
+      --soft-2: #efe4d4;
+      --ink: #241d17;
+      --ink-2: #4b4035;
+      --muted: #6f6254;
+      --line: rgba(108, 82, 53, 0.18);
+      --line-strong: rgba(108, 82, 53, 0.3);
+      --accent: #a87839;
+      --accent-ink: #8a6234;
+      --accent-soft: rgba(168, 120, 57, 0.12);
+      --on-accent: #1b2024;
+    }
+  }
+
+  /* A dark band is dark in BOTH schemes: it paints its own background from the
+     page data. Only the light-surface case had a token override, so on
+     /products/ the "Premium Materials" band (background #2B2119) printed its
+     card headings in --ink (#1b2024) and its card copy in --muted (#5f6a75) on
+     a near-black card — about 1.1:1, effectively invisible. The cards' own
+     `--card-bg: rgba(255,255,255,0.06)` shows the data expected light text all
+     along; nothing supplied it. Rebuilding the token set for this subtree makes
+     every rule that reads a token (headings, body copy, icons, borders) resolve
+     against the surface actually behind it, in either scheme. */
+  .json-module[data-surface="dark"] {
+    --paper: #1f2429;
+    --soft: rgba(255, 255, 255, 0.06);
+    --soft-2: rgba(255, 255, 255, 0.1);
+    --ink: #f4f1ec;
+    --ink-2: #e6e1d8;
+    --muted: rgba(255, 255, 255, 0.74);
+    --line: rgba(255, 255, 255, 0.16);
+    --line-strong: rgba(255, 255, 255, 0.28);
+    --accent: #d0a063;
+    --accent-ink: #e0bd8c;
+    --accent-soft: rgba(208, 160, 99, 0.18);
+    --on-accent: #1b2024;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   2. Base
+   ------------------------------------------------------------------------ */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    scroll-padding-top: 96px;
+  }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--paper);
+    font-family: var(--font-body);
+    font-size: var(--fs-5);
+    line-height: var(--lh-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0 0 var(--space-4);
+    color: var(--ink);
+    font-family: var(--font-display);
+    /* 500, not 700. Across the seven European door brands whose production CSS
+       was fetched, heading weight sits between 100 and 500 (Rimadesio thin,
+       Garofoli 300, FritsJurgens 500, VOLA `lighter`); only Dierre runs 700/900
+       and it pairs that with uppercase + positive tracking, which this site
+       does not use. At 700 the grotesque's stems thicken until card titles
+       (21px) and band titles (34px) read as the same shouty weight, which is
+       the single most "B2B template" signal left on the page. 500 keeps the
+       hierarchy (h3 still outranks body at 400) without the shout. */
+    font-weight: 500;
+    line-height: var(--lh-tight);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: var(--fs-1);
+    /* Tighter than the -0.03em this used to carry, and tighter for the same
+       reason FritsJurgens sets -3px at 56px: a grotesque at display size opens
+       its sidebearings, so negative tracking is what closes the word into a
+       block. -0.03em was tuned for the serif this site no longer uses, where
+       the serifs already filled that space and going further made them
+       collide. */
+    letter-spacing: -0.045em;
+  }
+  h2 {
+    font-size: var(--fs-2);
+  }
+  h3 {
+    font-size: var(--fs-3);
+    line-height: var(--lh-snug);
+    letter-spacing: -0.01em;
+  }
+  h4 {
+    font-size: var(--fs-4);
+    line-height: var(--lh-snug);
+  }
+
+  p {
+    margin: 0 0 var(--space-4);
+    text-wrap: pretty;
+  }
+
+  a {
+    color: inherit;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  img,
+  picture,
+  video,
+  svg {
+    max-width: 100%;
+    height: auto;
+  }
+
+  picture {
+    display: block;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.25rem;
+  }
+
+  /* Focus. Never remove it — replace it with something visible on any
+     background. */
+  :focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  /* Long-form copy must not run the full 1500px shell width. */
+  .json-body,
+  .door-article-richtext p,
+  .door-product-richtext p,
+  .prose p {
+    max-width: var(--measure);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   3. Utilities
+   ------------------------------------------------------------------------ */
+@layer utilities {
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Skip link: invisible until it receives keyboard focus. */
+  .skip-link {
+    position: absolute;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: 100;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 600;
+    text-decoration: none;
+    transform: translateY(-200%);
+    transition: transform var(--dur) var(--ease);
+  }
+
+  .skip-link:focus-visible {
+    transform: translateY(0);
+    outline-color: var(--accent);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   4. Layout
+   ------------------------------------------------------------------------ */
+@layer layout {
+  .container {
+    width: min(var(--site-shell-container), 100% - (2 * var(--site-gutter)));
+    margin-inline: auto;
+  }
+
+  main .container {
+    width: min(var(--site-page-container), 100% - (2 * var(--site-gutter)));
+  }
+
+  /* Section rhythm, opt-in per module. The authored --pt/--pb live in an inline
+     style attribute, so they can never be replaced by a class — only constrained
+     by one. The base rule therefore passes the authored value through a cap:
+     at 390px a flat 88px gap either side of a 390px-wide band is 45% of the
+     screen spent on nothing, and that is what made the mobile page 10181px tall.
+     Desktop is unaffected because the cap only binds below ~1180px. */
+  .json-module {
+    padding-block: min(var(--pt, var(--section-pt)), var(--section-pt-cap))
+      min(var(--pb, var(--section-pb)), var(--section-pb-cap));
+  }
+
+  /* Defaults for the per-section design tokens.
+
+     All 66 sections in data/page_modules.yaml authored the same fifteen custom
+     properties, and most of them were simply restating the system's own default:
+     --container: 1500px appeared 64 times, --card-bg: #FFFFFF 48 times,
+     --media-height: 220px 48 times. Written into each section's style attribute
+     that repetition came to ~500 declarations and ~11 KB of HTML, and "change the
+     default card radius" meant editing every band.
+
+     The declared defaults now live here, and layouts/partials/css-vars-compact.html
+     drops any authored declaration whose value is byte-identical to the default
+     that will apply, so the computed value of every property is unchanged. A
+     section opts in by emitting data-vars (page-modules.html and page-hero.html
+     both do); sections that author no tokens at all, like the FAQ band, stay out
+     and keep their semantic fallbacks.
+
+     --section-bg, --pt, --pb, --columns, --gap and --title-size are NOT defaulted:
+     they are the per-band decisions, and the surface classifier and the rhythm
+     logic read them back out of the same style attribute. */
+  .json-module[data-vars] {
+    --container: 1500px;
+    --media-height: 220px;
+    --card-shadow: 0 16px 38px rgba(43, 33, 25, 0.08);
+    --card-radius: 8px;
+    --card-bg: #ffffff;
+    --card-border: 1px solid rgba(184, 137, 79, 0.18);
+    --title-color: #2a241e;
+    --body-color: #6f6257;
+    --body-size: 14px;
+  }
+
+  .json-module[data-vars][data-surface="dark"] {
+    --card-bg: rgba(255, 255, 255, 0.07);
+    --card-border: 1px solid rgba(215, 178, 122, 0.24);
+    --title-color: #ffffff;
+    --body-color: #f1e8dc;
+    --body-size: 18px;
+  }
+
+  /* These used to ASSIGN --pt/--pb, which never worked: the section's own
+     inline style attribute carries `--pt: 88px` from data/page_modules.yaml and
+     an inline custom property beats a class rule, so every authored band kept
+     its hand-picked gap and the tier silently did nothing. They now constrain
+     the computed padding instead of the token, so a loud band is loud even when
+     the data says 88px, and a quiet band is quiet even when the data says 120px.
+     Both tiers still pass through the same narrow-width cap as the base rule —
+     without it the clamps re-imposed a flat 72-120px on a 390px screen and
+     silently undid the mobile scaling for exactly the bands that set a tier. */
+  .json-module.is-loud {
+    padding-block: min(
+        max(var(--pt, var(--section-pt)), var(--section-pt-loud)),
+        var(--section-pt-cap)
+      )
+      min(max(var(--pb, var(--section-pb)), var(--section-pb-loud)), var(--section-pb-cap));
+  }
+
+  .json-module.is-quiet {
+    padding-block: min(
+        min(var(--pt, var(--section-pt)), var(--section-pt-quiet)),
+        var(--section-pt-cap)
+      )
+      min(min(var(--pb, var(--section-pb)), var(--section-pb-quiet)), var(--section-pb-cap));
+  }
+
+  /* A band that continues the previous band's flat colour: the seam between them
+     is not a boundary, so the full section gap would read as a stray double
+     space. Halving the top gap turns two same-colour bands into one field while
+     keeping their internal spacing intact. Applied by the template, which is the
+     only place that knows what the previous band painted. */
+  .json-module.is-continued {
+    padding-block-start: min(
+      min(var(--pt, var(--section-pt)), calc(var(--section-pt-quiet) / 2)),
+      var(--section-pt-cap)
+    );
+  }
+
+  /* The banner used a fixed 520px height, which clipped any headline that
+     wrapped past it. min-height lets the copy breathe and the layout settle. */
+  .json-module.is-page-banner {
+    height: auto;
+    min-height: var(--site-banner-height);
+    display: grid;
+    align-content: center;
+    padding-block: clamp(64px, 9vw, 112px);
+  }
+
+  /* Opening band geometry. Measured at 1440x900 the homepage hero was 520px —
+     58% of the viewport — with 112px of padding top and bottom and a 296px
+     content box, so it read as a strip rather than an opening. It also carried
+     BOTH is-hero and is-page-banner, and the two min-heights simply stacked.
+     A hero gets its own rule now: tall enough to be the page's first
+     impression, capped so a wide monitor does not turn it into a wall. */
+  .json-module.is-hero {
+    min-height: clamp(560px, 86svh, 860px);
+    align-content: center;
+    /* The banner rule above forces 64-112px; a hero wants its copy block to
+       breathe from the frame, not from a section boundary. */
+    padding-block: clamp(56px, 7vw, 96px);
+  }
+
+  /* On a phone the hero cannot eat the screen: the visitor would land on a
+     photograph with nothing else visible and no cue that content follows. */
+  @media (max-width: 680px) {
+    .json-module.is-hero {
+      min-height: min(560px, 74svh);
+    }
+  }
+
+  /* `--container` is authored per section in data/page_modules.yaml (64 bands
+     still say 1500px). It is honoured only when it is NARROWER than the shell:
+     a band cannot opt out of the page grid and re-introduce the stagger, but a
+     band that genuinely wants a narrower reading measure still can. */
+  .json-module-inner {
+    width: min(
+      var(--container, var(--site-shell-container)),
+      var(--site-shell-container),
+      100% - (2 * var(--site-gutter))
+    );
+    margin-inline: auto;
+  }
+
+  @media (max-width: 680px) {
+    .container,
+    main .container,
+    .site-header .container,
+    .site-footer .container,
+    .json-module-inner,
+    .json-module.is-narrow .json-module-inner {
+      width: min(100% - (2 * var(--site-mobile-gutter)), var(--site-page-container));
+    }
+
+    .json-module.is-page-banner {
+      min-height: var(--site-banner-mobile-height);
+      padding-block: clamp(48px, 12vw, 72px);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   5. Components
+   ------------------------------------------------------------------------ */
+@layer components {
+  /* ---- Header --------------------------------------------------------- */
+  /* The header sits outside every data-surface subtree, so it can only ever see
+     the :root scheme tokens. That is the structural reason a single rule can
+     serve two opposite backdrops and fail both. It therefore re-declares the
+     light token group on itself — the same mechanism `.door-product-reference-shell`
+     uses — so the bar is ivory and its ink is dark-ink regardless of scheme.
+     Without this, dark mode turns every token the bar reads into its opposite:
+     --ink becomes #e8eaec on an ivory ground (1.2:1) and the wordmark, which is
+     dark ink in the PNG itself, disappears (measured 1.14:1 against the old
+     #131619 surface — the bar looked black because nothing was painted on it). */
+  .site-header {
+    --paper: #fbfaf6;
+    --soft: #f4f2ec;
+    --soft-2: #eeebe3;
+    --ink: #1b2024;
+    --ink-2: #2f3841;
+    --muted: #5f6a75;
+    --line: rgba(27, 32, 36, 0.12);
+    --line-strong: rgba(27, 32, 36, 0.2);
+    --accent: #b8894f;
+    --accent-ink: #8a6234;
+    --accent-soft: rgba(184, 137, 79, 0.12);
+    --accent-line: rgba(184, 137, 79, 0.3);
+    --on-accent: #1b2024;
+
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--header-surface);
+    /* Transform is in the transition list because the bar retracts on scroll
+       (see [data-header-hidden] below). It costs no layout: translateY on a
+       sticky element is a paint-time move, so the 76px height the page is laid
+       out against never changes and scrolling cannot shift content. */
+    transition: box-shadow var(--dur) var(--ease), background var(--dur) var(--ease),
+      transform var(--dur-move) var(--ease-out-expo);
+  }
+
+  /* Top state. Solid, and deliberately flat: no hairline, no elevation, no blur.
+     What separates it from the hero is a change of material — warm ivory bar,
+     photograph below — not a drawn edge. An earlier revision tried a bottom
+     fade here and measurement showed why it cannot work (see the token comment
+     above): the hero begins below the bar, so the fade ran out over the page
+     background and, in dark mode, smeared the ivory down into near-black. */
+  .site-header[data-header-state="top"] {
+    background: var(--header-surface);
+  }
+
+  /* Scrolled state. Opaque on purpose: content really is passing beneath at this
+     point, and a translucent surface would give the same label two different
+     contrast ratios a few pixels apart depending on what crossed it. So the
+     elevation IS the signal, and it is the only difference between the states.
+     Height stays 76px in both — .site-header is sticky and in flow, so changing
+     its height on scroll would shift the page under the reader at every
+     threshold crossing. */
+  .site-header[data-header-state="scrolled"] {
+    background: var(--header-surface);
+    /* The hairline is an inset shadow, not a border. A 1px border-bottom made the
+       header 77px in the scrolled state against 76px at the top — the whole page
+       shifted up by one pixel at the moment of scrolling. An inset line costs no
+       height, so the bar measures 76 in both states. */
+    box-shadow: inset 0 -1px 0 var(--line), var(--shadow-sm);
+  }
+
+  /* A browser without scroll-state JS stops here, on the top state: solid ivory
+     over any content is readable, so the degradation costs the hairline and the
+     lift, never the legibility. */
+
+  /* Retraction. Reading down moves the bar out of the way; reading up brings it
+     straight back, which is where a reader looks right before they want the nav.
+     Percentage, not a pixel value: the bar is 76px on desktop and 60px below the
+     drawer breakpoint, and -100% is correct at both without a second rule.
+     There is deliberately no opacity or scale here — a half-faded bar over a
+     photograph is the translucent-surface problem the scrolled state avoids, and
+     a shrinking bar changes the coordinate space the transform is read in. */
+  .site-header[data-header-hidden="true"] {
+    transform: translateY(-100%);
+  }
+
+  /* Reduced motion gets the readable outcome without the travel. The script
+     already refuses to set the attribute in this mode; this is the second lock,
+     covering the frame between a preference change and the next scroll. */
+  @media (prefers-reduced-motion: reduce) {
+    .site-header[data-header-hidden="true"] {
+      transform: none;
+    }
+  }
+
+  .header-inner {
+    display: grid;
+    /* Three tracks, no wrap. The nav lives in the middle track where it can be
+       squeezed; wrapping was previously left to flex's luck, which produced a
+       measured 98px two-row bar between 1024 and 901px and a 153px bar at
+       390px, where the toggle was pushed onto its own line. */
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-5);
+    min-height: var(--header-h);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    text-decoration: none;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .brand small {
+    display: block;
+    color: var(--muted);
+    font-size: var(--fs-7);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+
+  .brand-mark {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 800;
+  }
+
+  .brand-logo {
+    width: var(--brand-logo-width);
+    max-width: var(--brand-logo-width);
+    height: var(--brand-logo-height);
+    display: block;
+    object-fit: var(--brand-logo-fit);
+    object-position: center;
+  }
+
+  .nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-self: center;
+    /* The gap narrowed from 24px to 4px to pay for the plate's inline padding
+       below. The arithmetic has to hold at 1041px, the first width above the
+       drawer breakpoint (see the note on the media block): six links cost
+       6x16px of padding plus 5x4px of gap = 116px, against the 5x24px = 120px
+       the old gap alone cost. So the row got 4px NARROWER, and the 986px budget
+       recorded under the breakpoint still holds without re-measuring. Because
+       every link carries the same padding, the row width is also identical on
+       every page — which is the whole reason the plate can exist at all. */
+    gap: 4px;
+    --nav-plate-pad: 8px;
+  }
+
+  .nav a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    /* WCAG 2.2 asks for a 24x24 target. At the 0.875rem type size the text box
+       was only 23px tall, so padding (not a min-height, which would fight the
+       flex row) lifts it clear of the floor. The plate needs the taller 7px
+       block padding anyway, which puts the hit area at ~37x28 — comfortably
+       past the 24px floor. */
+    min-height: 24px;
+    padding: 7px var(--nav-plate-pad);
+    border-radius: var(--radius-sm);
+    color: var(--ink-2);
+    font-size: var(--fs-6);
+    font-weight: 500;
+    text-decoration: none;
+    transition: color var(--dur-fast) var(--ease), background-color var(--dur) var(--ease);
+  }
+
+  /* The gold underline is retired, and this rule is what retires it.
+     The plate already carries a 2px gilded foot, so a hovered link wearing a
+     2px gold rule reads as the same object in the same material — two items
+     claiming "you are here" at once, which is exactly the bug this fixes. So
+     only one gold mark may exist in the row, and it belongs to the current page.
+     `display: none` rather than just dropping the override: the legacy layer
+     still declares an animated `width: 0 -> 100%` underline, and those are the
+     same specificity, so an absent rule here would let it win and reintroduce
+     both the second gold line and a per-frame width animation. */
+  .nav a::after {
+    display: none;
+  }
+
+  /* Hover is a neutral wash and nothing else: no gold text, no rule. It is
+     deliberately quieter than the plate — "the pointer is on this" must never
+     out-shout "this is where you are" — and it is pure paint, so the row never
+     reflows as the pointer travels. */
+  .nav a:hover {
+    background: rgba(27, 32, 36, 0.055);
+    color: var(--ink);
+  }
+
+  /* Keyboard focus needs a mark of its own, because the wash alone is far too
+     quiet to track with the tab key. It is deliberately a black ring sitting
+     OUTSIDE the link, not a gold one hugging the edge: a gold ring at the edge is
+     indistinguishable from the current-page plate's hairline, and focused-but-not-
+     current would then read as "you are here" too. Outside the box also survives
+     forced-colours, which discards the wash entirely. */
+  .nav a:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  /* Current item, as a nameplate rather than a line.
+     The old state changed the ink from --ink-2 to --ink, which is 11.3:1 to
+     14.5:1 on ivory — both far past AA, so the difference never registered as an
+     event. Weight was tried before that and re-measured every glyph, shifting
+     the whole row when the reader changed pages. So the signal moved to a
+     different dimension: AREA, not tone. The plate adds a 12% gold ground, a 1px
+     hairline ring and a 2px foot, and the geometry of it is identical on every
+     page because every link carries the same padding.
+     The foot is --accent-ink, not --accent: measured on --paper the fill gold
+     lands at ~3.0:1, which is exactly the 1.4.11 floor with no margin for the
+     device gamut, while --accent-ink holds 5.1:1. The ground and the ring are
+     decoration and carry no compliance weight; the label itself sits at 14:1 on
+     the plate against 11.3:1 for its neighbours. */
+  .nav a[aria-current="page"] {
+    color: var(--ink);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-line), inset 0 -2px 0 0 var(--accent-ink);
+  }
+
+  /* A plate already says "here"; letting hover repaint it grey would read as the
+     reader having left the page they are on. The same reasoning applies to the
+     focus ring: it must not erase the plate either, so hover and focus only ever
+     deepen the plate's own ground rather than replacing it. The step is kept
+     small on purpose — a hovered plate must still be recognised as the same
+     object, not as a third, louder state. */
+  .nav a[aria-current="page"]:hover,
+  .nav a[aria-current="page"]:focus-visible {
+    background: rgba(184, 137, 79, 0.18);
+    color: var(--ink);
+  }
+
+  /* Arrival, not movement. The plate fades in over the existing ground; there is
+     no slide, because on a static site the document is rebuilt on every
+     navigation, so a sliding rail would only ever be seen arriving at its
+     destination. fill-mode is deliberately left off so the animation's from-state
+     does not freeze over the hover rules above. */
+  .nav a[aria-current="page"] {
+    animation: nav-plate-arrive var(--dur-move) var(--ease-out-expo);
+  }
+
+  /* An animation, not a transition, because an element painted for the first time
+     has no previous value to transition from. */
+  @keyframes nav-plate-arrive {
+    from {
+      background-color: transparent;
+      box-shadow: inset 0 0 0 1px transparent, inset 0 -2px 0 0 transparent;
+    }
+  }
+
+  /* The global reduced-motion block already floors every duration, but it is one
+     edit away from being removed; this is the local guarantee. */
+  @media (prefers-reduced-motion: reduce) {
+    .nav a[aria-current="page"] {
+      animation: none;
+    }
+  }
+
+  /* Forced colours discards backgrounds and box-shadows wholesale, so the plate
+     would vanish entirely. An outline survives and costs no layout. */
+  @media (forced-colors: active) {
+    .nav a[aria-current="page"] {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
+
+  /* Mobile disclosure. Without JS the menu stays open and readable, which is
+     the safe failure mode for navigation. */
+  .nav-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    /* 42px was under the 44px touch floor — that floor had only ever been added
+       to .button, and this control is not one. */
+    min-width: var(--site-button-height);
+    min-height: var(--site-button-height);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--fs-6);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .nav-toggle-icon {
+    position: relative;
+    width: 16px;
+    height: 2px;
+    background: currentColor;
+    transition: background var(--dur-fast) var(--ease);
+  }
+
+  .nav-toggle-icon::before,
+  .nav-toggle-icon::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    width: 16px;
+    height: 2px;
+    background: currentColor;
+    transition: transform var(--dur) var(--ease);
+  }
+
+  .nav-toggle-icon::before {
+    top: -5px;
+  }
+  .nav-toggle-icon::after {
+    top: 5px;
+  }
+
+  .nav-toggle[aria-expanded="true"] .nav-toggle-icon {
+    background: transparent;
+  }
+  .nav-toggle[aria-expanded="true"] .nav-toggle-icon::before {
+    transform: translateY(5px) rotate(45deg);
+  }
+  .nav-toggle[aria-expanded="true"] .nav-toggle-icon::after {
+    transform: translateY(-5px) rotate(-45deg);
+  }
+
+  /* Drawer breakpoint.
+     The old 900px was wrong by measurement, not by taste: with a 212px brand,
+     646px of nav and a 135px CTA the row needs 1041px, so between 1024 and 901
+     flex-wrap had already dropped the nav onto a second line (a 98px bar) long
+     before the drawer appeared. With the corrected brand (160) and CTA (132) the
+     row needs 986px and the shell provides viewport-56, so 1042 is the last
+     width that fits — 1040 is the drawer, and no wrapping band exists above it. */
+  @media (max-width: 1040px) {
+    .header-inner {
+      /* Two rows, declared — not left to auto-placement. With four columns and a
+         full-width drawer, auto-flow put the CTA and the toggle on a THIRD row
+         (measured 92px at 1040 and 100px at 560) because the drawer claimed row
+         two on its way past. `auto auto` and explicit rows keep it at two:
+         brand/CTA/toggle on the first, the drawer collapses to zero height on
+         the second. */
+      grid-template-columns: auto 1fr auto auto;
+      grid-template-rows: auto auto;
+      row-gap: 0;
+      /* Legacy theme.css sets padding and gap on .header-inner inside its own
+         680px block; site.css never declared them at this width, so legacy won
+         and silently added 16px of vertical padding. Declared here to win. */
+      padding-block: 0;
+      column-gap: var(--space-3);
+      min-height: var(--header-h-compact);
+    }
+
+    .nav-toggle {
+      display: inline-flex;
+      grid-row: 1;
+      grid-column: 4;
+    }
+
+    .nav {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      justify-self: stretch;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      max-height: 0;
+      /* Legacy adds block padding to .nav at its own small-width breakpoint; a
+         collapsed drawer must measure exactly zero or it leaves an 8px seam
+         under an otherwise flat bar. */
+      padding-block: 0;
+      overflow: hidden;
+      /* max-height: 0 with overflow: hidden does NOT remove the links from the
+         tab order — a keyboard user would tab through eight invisible links and
+         a screen reader would still announce them. WCAG 2.4.3. visibility flips
+         synchronously on open and waits for the collapse animation on close, so
+         the animation survives and the links truly leave the page. */
+      visibility: hidden;
+      transition: max-height var(--dur) var(--ease), visibility 0s linear var(--dur);
+      /* Legacy sets overflow-x: auto + nowrap here; both fight a column drawer. */
+      flex-wrap: nowrap;
+    }
+
+    .nav[data-open="true"] {
+      max-height: 32rem;
+      padding-block: var(--space-2) var(--space-4);
+      visibility: visible;
+      transition: max-height var(--dur) var(--ease), visibility 0s;
+      /* A drawer is a floating panel, not an extension of the bar: it spans the
+         viewport edge to edge rather than the container, and it lifts. */
+      background: var(--header-surface);
+      border-top: 1px solid var(--line);
+      box-shadow: var(--shadow);
+    }
+
+    .nav a {
+      /* The block shorthand also zeroes the inline padding the plate needed,
+         which is what lets the drawer rows sit flush against the bar's edges. */
+      padding: var(--space-3) 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      font-size: var(--fs-5);
+      min-height: var(--site-button-height);
+    }
+
+    .nav a::after {
+      display: none;
+    }
+
+    /* Rows are separated by a hairline border. A ring drawn OUTSIDE the box would
+       straddle both dividers and read as three stacked rules, so in the drawer the
+       ring turns inward. There is no plate in here for it to be confused with. */
+    .nav a:focus-visible {
+      outline-offset: -2px;
+    }
+
+    /* A plate is a horizontal-bar object: stacked in a drawer, six gold blocks
+       read as six labels and fight the row rules. So the plate is withdrawn here
+       and the current item returns to the margin note it already had — a 2px
+       left rule — with the wash kept only as a gradient that fades out to the
+       right, so the emphasis points at the start of the row instead of painting
+       the whole row. Both remain pure paint: no padding change beyond the one
+       the rule needs, no layout animation. */
+    .nav a[aria-current="page"] {
+      padding-left: var(--space-3);
+      border-left: 2px solid var(--accent-ink);
+      background: none;
+      box-shadow: none;
+      animation: none;
+      background-image: linear-gradient(90deg, var(--accent-soft), transparent 42%);
+    }
+
+    /* The bar's hover/focus treatments assume a horizontal plate. In the drawer
+       the current row is a margin note, so re-assert the gradient after a hover
+       instead of letting it flip to the solid bar ground. The focus ring is NOT
+       cancelled here — a keyboard user still needs to see where they are, on the
+       current row as much as on any other. */
+    .nav a[aria-current="page"]:hover,
+    .nav a[aria-current="page"]:focus-visible {
+      background: none;
+      background-image: linear-gradient(90deg, var(--accent-soft), transparent 42%);
+      color: var(--ink);
+    }
+
+    .header-button {
+      grid-row: 1;
+      grid-column: 3;
+    }
+
+    .brand {
+      grid-row: 1;
+      grid-column: 1;
+    }
+
+    /* The vector lockup shrinks with the bar: 160x43.1 keeps the 3.711 ink
+       ratio, so `contain` fits it exactly and nothing is cropped or letterboxed. */
+    .brand-logo {
+      width: var(--brand-logo-mobile-width);
+      max-width: var(--brand-logo-mobile-width);
+      height: var(--brand-logo-mobile-height);
+    }
+  }
+
+  /* Below 400px the toggle keeps its icon but gives up its label, so the first
+     row is brand + CTA + toggle with room to spare at 320px. Done purely in CSS:
+     nav.js still swaps the label text between Menu and Close, which matters for
+     the accessible name even when the label is visually collapsed. */
+  @media (max-width: 400px) {
+    .nav-toggle {
+      padding: 0;
+    }
+
+    .nav-toggle-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* The header CTA used to be display:none below 560px, which left every phone
+     visitor without a way to enquire from the header — the one control the whole
+     page funnels toward. It now shrinks instead of disappearing: the button is
+     hidden and a compact icon-only round button takes its place, so the tap
+     target survives at 360px without stealing room from the brand. */
+  @media (max-width: 560px) {
+    /* Specificity note: the shared `.button` rule below also sets padding and
+       font-size, and it lands later in the same cascade layer. Equal
+       specificity meant `.button` won and the label "Get a Quote" kept painting
+       inside a 44px circle, spilling out of the header. Qualifying with
+       `.button` makes this rule the more specific one regardless of order. */
+    .button.header-button {
+      width: var(--site-button-height);
+      min-width: var(--site-button-height);
+      padding: 0;
+      font-size: 0;
+    }
+
+    .button.header-button::before {
+      content: "";
+      width: 18px;
+      height: 18px;
+      background: currentColor;
+      /* A speech-bubble/question shape would need an asset; an arrow into a box
+         is drawn with two cheap shapes and reads as "go somewhere". */
+      -webkit-mask: var(--icon-inquiry) center / contain no-repeat;
+      mask: var(--icon-inquiry) center / contain no-repeat;
+    }
+  }
+
+  /* ---- Buttons -------------------------------------------------------- */
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--site-button-height);
+    padding: 0 var(--space-5);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--site-button-radius);
+    background: var(--paper);
+    color: var(--ink);
+    font-size: var(--fs-6);
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease),
+      transform var(--dur-fast) var(--ease);
+  }
+
+  /* Outline buttons darken their own border on hover rather than turning gold.
+     A gold hover state was the last place a decorative colour stood in for a
+     state change; ink on ink is the reference language (Lualdi's hover is a 2%
+     luminance shift on #1d1d1b, Rimadesio swaps fill for outline). */
+  .button:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .button:active {
+    transform: translateY(1px);
+  }
+
+  /* The primary button is ink, not gold.
+     -------------------------------------------------------------------------
+     A gold-filled button was the last strong brand signal on the page, and it
+     is the one thing no European door brand in this tier does: Dierre fills
+     #2c2c2c, Rimadesio and FritsJurgens #000, Lualdi #1d1d1b. The only accent
+     fill found anywhere in the seven sites is VOLA's #ff6f03, and it is used
+     on link text, never on a button.
+
+     Hover inverts to transparent with an ink border, which is Rimadesio's
+     `.button:hover{background:transparent;color:#000}`. That keeps the gold
+     available for decoration without letting it carry the conversion control:
+     the CTA reads as a solid object at rest and as an outline when touched, so
+     the feedback is structural rather than chromatic. */
+  .button.primary,
+  .header-button {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .button.primary:hover,
+  .header-button:hover {
+    background: transparent;
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .button.secondary {
+    border-color: var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+  }
+
+  .button.secondary:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .button.outline {
+    border-color: var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+  }
+
+  /* The page data marks some buttons `dark`, which historically meant "the
+     emphasised dark button" — not "light text for a dark backdrop". Treating it
+     as the latter painted white labels onto light sections (1.1:1). On a light
+     band it is a solid dark button; on a dark band the section rule below turns
+     it into a light outline instead. */
+  .json-module:not(.is-dark):not(.is-hero) .button.dark {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: #ffffff;
+  }
+
+  .json-module:not(.is-dark):not(.is-hero) .button.dark:hover {
+    border-color: var(--accent-ink);
+    background: var(--accent-ink);
+    color: #ffffff;
+  }
+
+  /* Buttons sitting on a dark hero or dark band need light borders. */
+  .is-hero .button.secondary,
+  .is-dark .button.secondary,
+  .is-hero .button.outline,
+  .is-dark .button.outline,
+  .is-hero .button.dark,
+  .is-dark .button.dark,
+  .button.secondary.dark,
+  .button.outline.dark {
+    border-color: rgba(255, 255, 255, 0.32);
+    background: transparent;
+    color: #fff;
+  }
+
+  .is-hero .button.secondary:hover,
+  .is-dark .button.secondary:hover,
+  .is-hero .button.outline:hover,
+  .is-dark .button.outline:hover,
+  .is-hero .button.dark:hover,
+  .is-dark .button.dark:hover {
+    border-color: #fff;
+    color: #fff;
+  }
+
+  /* On a dark band the fill inverts: a light block with an ink label, because
+     an ink button on an ink band has no edge at all.
+
+     The light value has to be a literal, not `var(--paper)`. A dark surface
+     re-declares the whole token group on itself
+     (`.json-module[data-surface="dark"]{--paper:#1f2429; --ink:#f4f1ec; ...}`),
+     so inside a dark band `background: var(--paper)` resolves to #1f2429 and
+     `color: var(--ink)` to near-white — the pair composes to exactly the same
+     ink-on-near-black as the light-mode default, which is why the first two
+     attempts at this rule changed nothing measurable. The inversion needs
+     values that do not follow the surface.
+
+     Order also matters. `.is-hero .button.dark` and `.is-hero .button.primary`
+     are both (0,2,1), so this is declared after that group and carries the
+     extra `.json-module` ancestor to keep it winning. */
+  .json-module.is-dark .button.primary,
+  .json-module.is-hero .button.primary {
+    border-color: #fbfaf6;
+    background: #fbfaf6;
+    color: #1b2024;
+  }
+
+  .json-module.is-dark .button.primary:hover,
+  .json-module.is-hero .button.primary:hover {
+    background: transparent;
+    border-color: #fbfaf6;
+    color: #fbfaf6;
+  }
+
+  .button-row,
+  .json-button-row,
+  .door-product-button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+
+  /* The product-detail reference shell ships its own button pair in theme.css:
+     `.door-product-button-primary{border-color:#a37139;background:#a37139;
+     color:#fff}`. That is a fourth gold fill, in a hex this design system never
+     defines, and it sits inside the legacy cascade layer so the `.button`
+     rules above never reached it — the page kept a bronze CTA while every
+     other button on the site had gone ink.
+
+     It is re-pointed at the same ink tokens rather than left as a local
+     exception: the primary/secondary pair has to read as a pair, and #a37139
+     on #fff at 11.5px also put the arrow glyph at 3.94:1, below AA. */
+  .door-product-reference-shell .door-product-button {
+    border-color: var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+  }
+
+  .door-product-reference-shell .door-product-button-primary {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .door-product-reference-shell .door-product-button:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+    background: transparent;
+  }
+
+  .door-product-reference-shell .door-product-button-primary:hover {
+    border-color: var(--ink);
+    background: transparent;
+    color: var(--ink);
+  }
+
+  /* ---- Cards ---------------------------------------------------------- */
+  /* Cards lose their box.
+     -------------------------------------------------------------------------
+     The previous shell gave every card role a 1px full border, a 10px radius
+     and an earned-on-hover drop shadow (0 26px 52px -16px + translateY(-6px)).
+     That is the standard e-commerce tile and it is the loudest thing on the
+     page: a 149px benefit tile, a 448px category tile and a 622px product card
+     all read as the same white rounded slab.
+
+     None of the seven European door brands fetched draws a card box. Dierre's
+     only "border" is `.hp--icon-col{border-right:1px #f6f6f6 solid}` — a
+     divider at 1.05:1 on white, i.e. a rhythm device deliberately made
+     invisible. Rimadesio and Lualdi have no border, no radius and no shadow on
+     product items at all. The photograph plus the type is the object; the box
+     was never there.
+
+     So the border becomes a bottom hairline (which still separates stacked
+     items in a single-column mobile layout) and the radius goes to 0. Hover
+     keeps only a colour shift on the hairline — the lift-and-glow is removed
+     in the hover rule below.
+
+     --card-bg is still honoured: opaque paper on light bands, 6-7% white on
+     ink ones. That difference IS the surface, not decoration. */
+  .json-module .json-card,
+  .json-module .card,
+  .json-module .product-json-card,
+  .json-module .product-scenario-card {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    box-shadow: none;
+  }
+
+  .json-card,
+  .card,
+  .product-json-card,
+  .product-scenario-card,
+  .door-product-related-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* --card-border is authored per section and several bands still ship a gold
+       or cream tint (1px solid rgba(184,137,79,.18)). Honouring it here is what
+       kept the gold box alive after the shell took over the radius. The shell
+       now wins: no authored border, no authored shadow. --card-bg still applies
+       because it encodes a real surface difference, not decoration. */
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    /* Transparent, not --card-bg. Once the box is gone, an opaque white card on
+       the ivory page stops reading as a card and starts reading as a lighter
+       rectangle someone forgot to remove — measured on the built page, the
+       category row was three white slabs floating on #FBFAF6 with nothing
+       bounding them. In the reference brands the photograph and the type sit
+       directly on the page surface; there is no plate behind them.
+
+       Ink bands keep their authored tint: 7% white on near-black is a real
+       surface lift (it separates the tile from the band), not a leftover. The
+       rule below restores --card-bg only inside a dark surface. */
+    background: transparent;
+    box-shadow: none;
+    transition:
+      border-color var(--dur-move) var(--ease-out-expo);
+  }
+
+  /* Ink bands keep the authored surface. --card-bg there is
+     rgba(255,255,255,0.07), which is the only place the token still encodes a
+     genuine material difference rather than a colour the design system should
+     own. */
+  [data-surface="dark"] .json-card,
+  [data-surface="dark"] .card,
+  [data-surface="dark"] .product-json-card,
+  [data-surface="dark"] .product-scenario-card {
+    background: var(--card-bg, transparent);
+  }
+
+  /* An ink band has no drop shadow to cast — black on near-black is invisible —
+     so its cards read as raised by a top edge light instead. That single inset
+     line is the "door seam" that also separates the band from its neighbours. */
+  [data-surface="dark"] .json-card,
+  [data-surface="dark"] .card {
+    box-shadow: none;
+  }
+
+  /* ---- Tile role -------------------------------------------------------
+     "Key Advantages" is not a product card and never was: six icon+word
+     promises straight out of the catalogue, rendered through the generic card
+     shell so each one carried a 1px box, a white fill and (before the shell
+     takeover) a warm drop shadow — a 149px card holding a 22px glyph and a
+     three-word title. Wrapped in a box, a run of small facts reads as a
+     half-built grid; unwrapped, centred and set at label weight, the same
+     facts read as a spec strip, which is what they are. The tile keeps the
+     hairline as a bottom rule only, so the run still aligns without boxing. */
+  .json-grid.json-tile-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+    gap: var(--space-5);
+  }
+
+  .json-tile-grid .json-card {
+    align-items: center;
+    border-width: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    text-align: center;
+  }
+
+  .json-tile-grid .json-card:hover,
+  .json-tile-grid .json-card:focus-within {
+    transform: none;
+    border-color: var(--accent-line);
+    box-shadow: none;
+  }
+
+  .json-tile-grid .json-card-body {
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-2) var(--space-5);
+  }
+
+  .json-tile-grid .json-card-body h3 {
+    min-height: 0;
+    color: var(--ink-2);
+    font-size: var(--fs-6);
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  /* The icon is the mark, not a badge.
+     -------------------------------------------------------------------------
+     It used to sit on a 44px pill of 12%-gold with a gold glyph inside — a
+     rounded tinted badge, which is the single most recognisable "SaaS feature
+     grid" shape there is. Dierre's equivalent strip (`hp--icon-col`) uses a
+     bare 36px line SVG with no plate, no tint and no radius, separated by a
+     near-invisible vertical rule; that is what makes it read as a spec strip
+     rather than a set of features being sold.
+
+     So: no background, no radius, glyph at 36px inheriting the surrounding
+     ink. The run still aligns because each tile keeps its bottom hairline. */
+  .json-tile-grid .json-card-icon-wrap {
+    width: fit-content;
+    height: auto;
+    margin-bottom: var(--space-2);
+    border-radius: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .json-tile-grid .json-card-icon-wrap .icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Hover is a rule change, not a lift.
+     -------------------------------------------------------------------------
+     The card used to rise 6px and grow a 0 26px 52px shadow. That gesture is
+     not in this category: of the seven brands fetched, none lifts a product
+     tile on hover — Dierre and Lualdi change colour, Rimadesio grows a 1px
+     underline from 0 to 100%, FritsJurgens translates text but never the
+     image. A floating card is the visual language of an online shop; these
+     are specification-led brands whose pages behave like a catalogue.
+
+     So hover now darkens the bottom hairline only. The card does not move, so
+     a row of them never re-composites, and the eye is not pulled sideways by
+     six objects rising at once. */
+  .json-card:hover,
+  .card:hover,
+  .product-json-card:hover,
+  .door-product-related-card:hover,
+  .json-card:focus-within,
+  .card:focus-within {
+    transform: none;
+    border-color: var(--line-strong);
+    box-shadow: none;
+  }
+
+  /* Related-products band on a product page. These rules used to live in a
+     <style> block emitted inside the page body by
+     layouts/partials/product-detail.html: an inline block cannot be cached
+     separately, is not covered by the fingerprinted stylesheet's integrity, and
+     re-ships on every product page. The card shell above already came from this
+     file, so the band was styled in two places at once. */
+  .door-product-related {
+    padding-block: var(--section-pt);
+    border-top: 1px solid var(--line);
+  }
+
+  .door-product-related-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+  }
+
+  .door-product-related-card img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+
+  .door-product-related-card strong {
+    display: block;
+    padding: var(--space-4) var(--space-4) 0;
+    color: var(--ink);
+    font-size: var(--fs-4);
+  }
+
+  .door-product-related-card p {
+    margin: 0;
+    padding: 0 var(--space-4) var(--space-4);
+    color: var(--muted);
+    font-size: var(--fs-6);
+    line-height: var(--lh-body);
+  }
+
+  .json-card-media {
+    overflow: hidden;
+    background: var(--soft);
+  }
+
+  /* The photograph keeps its own shape.
+     -------------------------------------------------------------------------
+     `aspect-ratio: 4/3` here was cropping every product image into a landscape
+     window. The seven product photographs in assets/uploads are 1330×1773 —
+     exactly 3:4, portrait — so a 4:3 frame at the same width showed 56% of each
+     door and cut the top and bottom off the thing being sold. The door is the
+     product; a horizontal crop of a vertical object is the single most
+     expensive mistake a door catalogue can make.
+
+     `auto` lets the intrinsic ratio through: img.html already writes width,
+     height and an inline aspect-ratio from the file itself, so the box reserves
+     the right space before the image loads and there is no layout shift. Cards
+     in one row still align because they all use the same source ratio.
+
+     Reference brands do the same: Rimadesio's most-used ratio is 3/4, and
+     FritsJurgens runs 4/5, 3/4 and 280/397 (≈0.71). */
+  .json-card-media img,
+  .json-card-media picture img {
+    display: block;
+    width: 100%;
+    aspect-ratio: auto;
+    object-fit: cover;
+    transition: transform var(--dur) var(--ease);
+  }
+
+  /* No zoom on the photograph.
+     -------------------------------------------------------------------------
+     A 1.02 scale on hover is the universal e-commerce thumbnail gesture and
+     none of the seven brands fetched does it — Dierre, Rimadesio, Lualdi,
+     FritsJurgens and VOLA all leave the image completely still and move the
+     type instead (Rimadesio grows a 1px rule from width 0 to 100%). Scaling a
+     photograph also resamples it on every frame, which is the one thing the
+     image pipeline's careful renditions were not optimised for.
+
+     The replacement is on the card heading below: a 1px rule that grows from
+     the left. It is cheaper, it points at the thing that is actually clickable,
+     and it is the gesture the reference brands use. */
+  .json-card-media img,
+  .json-card-media picture img {
+    transition: filter var(--dur) var(--ease-out-expo);
+  }
+
+  .json-card:hover .json-card-media img {
+    transform: none;
+    filter: brightness(1.03);
+  }
+
+  .json-card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+  }
+
+  .json-card-body h3 {
+    margin: 0;
+    font-size: var(--fs-4);
+    /* Card headings are the tallest variable in a custom row: measured across
+       five grids they ran 2,1,2,1,1,2 lines, so every card whose title wrapped
+       pushed its own body copy 27px lower than its neighbours. Two reserved
+       lines plus balanced wrapping makes the bodies start on one baseline. */
+    min-height: calc(1.3em * 2);
+    text-wrap: balance;
+    /* The hover affordance lives here now that the photograph no longer zooms
+       and the card no longer lifts: a 1px rule grows from the left edge of the
+       heading. Rimadesio does exactly this on its nav items
+       (`::before{width:0→100%;height:1px;transition:all .3s}`), and it works
+       because it marks the clickable text rather than the whole tile.
+       `inline-block` + `fit-content` are required: on a block-level h3 the
+       ::after would span the full column, so the rule would appear already
+       drawn. The reserved two-line min-height above stays on the block so the
+       baseline grid is unaffected. */
+    display: block;
+    width: fit-content;
+    position: relative;
+  }
+
+  .json-card-body h3::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -3px;
+    width: 0;
+    height: 1px;
+    background: currentColor;
+    transition: width var(--dur-move) var(--ease-out-expo);
+  }
+
+  .json-card:hover .json-card-body h3::after,
+  .json-card:focus-within .json-card-body h3::after {
+    width: 100%;
+  }
+
+  /* Decorative mark restating the card's own title. It sits on its own line
+     above the heading so the heading stays the first text the eye lands on;
+     inline beside a two-line heading it would push the title out of line. */
+  .json-card-icon-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* fit-content, not auto. `.json-card-body` is a column flex container with
+       the default `align-items: stretch`, so `width: auto` on this child made
+       it span the whole card — measured at 377px on the category cards, which
+       pushed the glyph to the far left of a 378px box and left a 342px void
+       beside it. fit-content keeps the box exactly as wide as the 36px glyph. */
+    width: fit-content;
+    height: auto;
+    margin-bottom: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .json-card-icon-wrap .icon {
+    display: block;
+    width: 36px;
+    height: 36px;
+  }
+
+  .is-dark .json-card-icon-wrap {
+    background: none;
+    color: inherit;
+  }
+
+  .json-card-body p {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-6);
+    line-height: var(--lh-body);
+  }
+
+  .json-card-link {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    text-indent: -9999px;
+  }
+
+  .json-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding-top: var(--space-3);
+  }
+
+  /* ---- Media boxes ---------------------------------------------------- */
+  /* These classes were only ever styled by the legacy stylesheet, which owns
+     them from inside `@layer legacy` — the lowest layer. Anything here wins,
+     which is what makes this the right place to fix two long-standing bugs in
+     the inherited rules:
+
+     1. `.json-media img { height: var(--media-height, 220px) }` forced every
+        band image to a fixed 220px (or the authored 360px) regardless of its
+        own aspect ratio, so layouts/partials/img.html emitted a 4/3
+        aspect-ratio and the legacy rule then overrode the height. A 2172x724
+        hero photo ended up cropped into a 4:3 box, twice.
+     2. `.json-media { min-height: var(--media-height, 220px) }` meant an image
+        box always reserved at least 220px, even for a small thumbnail. */
+  .json-media,
+  .json-card-media,
+  .json-faux-media {
+    overflow: hidden;
+    /* `min-height` has to be reset explicitly: the legacy layer's
+       `min-height: var(--media-height, 220px)` is not overridden by the rules
+       below, because a property this sheet never declares still resolves to the
+       legacy value. On /products/ that left every 4:3 card photo (163px tall)
+       sitting on top of 56px of empty box. */
+    min-height: 0;
+    border-radius: var(--card-radius, var(--radius));
+    background: var(--soft);
+  }
+
+  /* The intrinsic aspect ratio comes from the image itself (img.html writes
+     width/height and a style="aspect-ratio"). Height is a consequence, not a
+     constraint, so the picture is never cropped to a number the layout guessed. */
+  .json-media img,
+  .json-card-media img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: cover;
+  }
+
+  .json-faux-media {
+    display: grid;
+    place-items: end start;
+    min-height: 14rem;
+    padding: var(--space-5);
+    color: #ffffff;
+    background:
+      linear-gradient(135deg, rgba(43, 33, 25, 0.9), rgba(184, 137, 79, 0.48)),
+      repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 18px);
+  }
+
+  .json-faux-media span {
+    max-width: 18ch;
+    font-weight: 600;
+  }
+
+  /* ---- Two-column bands ----------------------------------------------- */
+  /* The hero and split bands share one grid. The legacy ratio — content 0.92fr
+     against media 0.62fr — left the copy column narrow and the photo banner-fat.
+     A door product is a visual the buyer studies, so the media column gets a
+     real share of the row, and the gap scales with the viewport instead of
+     sitting at a fixed 32px. */
+  .json-hero-grid,
+  .json-split,
+  .json-split-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+    gap: clamp(1.5rem, 4vw, 4rem);
+    align-items: center;
+  }
+
+  .json-module-copy {
+    max-width: 40rem;
+  }
+
+  /* A banner hero paints its own photograph behind the copy, so it has no
+     picture column. Leaving the second track in place would have reserved 46% of
+     the row for a gap: the headline would sit in a narrow left ribbon with an
+     empty right half. One track, and the copy is allowed its full measure. */
+  .json-hero-grid.is-banner-only {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .json-hero-grid.is-banner-only .json-module-copy {
+    max-width: 46rem;
+  }
+
+  /* ---- Application scenario band -------------------------------------- */
+  /* This band used to be a single centered card: a 4:3 photo above a caption,
+     inside its own 1000px column. Measured against the 1440px grid it sat
+     220px in from every other band, and the card was 862px tall — the largest
+     single block on the homepage, for one sentence. Media and copy now share
+     the row; the photo keeps the larger share because it is the evidence, and
+     the caption is a heading plus two short lines. */
+  .json-scenario-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: clamp(1.5rem, 4vw, 3rem);
+    align-items: center;
+  }
+
+  .json-scenario-media img,
+  .json-scenario-media .json-faux-media {
+    display: block;
+    width: 100%;
+    /* Portrait, matching the product photography. This band pairs a door photo
+       with a two-line caption, and a 4:3 frame forced the crop described above
+       into the one place where the photo is the entire argument. */
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: var(--card-radius, var(--radius));
+    overflow: hidden;
+  }
+
+  .json-scenario-copy {
+    max-width: 34rem;
+  }
+
+  .json-scenario-heading {
+    margin: var(--space-5) 0 0;
+    color: var(--ink);
+    font-size: var(--fs-3);
+    line-height: var(--lh-snug);
+    text-wrap: balance;
+  }
+
+  .json-scenario-text {
+    margin: var(--space-3) 0 0;
+    max-width: var(--measure);
+    color: var(--muted);
+    font-size: var(--fs-5);
+    line-height: var(--lh-body);
+  }
+
+  @media (max-width: 900px) {
+    .json-scenario-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .json-scenario-copy {
+      max-width: none;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .json-hero-grid,
+    .json-split,
+    .json-split-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* On a phone the photo is the point of the band, so it leads — copy below
+       it would push the page title past the fold. */
+    .json-hero-grid > .json-media {
+      order: -1;
+    }
+  }
+
+  /* ---- Hero media ----------------------------------------------------- */
+  /* layouts/partials/page-modules.html has always passed
+     class="json-hero-media-img" for the hero picture, and no stylesheet ever
+     defined it: the class was dead. It now carries the hero-specific treatment —
+     a deliberate 5:4 crop rather than the card's 4:3, so the hero photo reads as
+     a portrait-ish product shot next to the headline instead of a letterbox. */
+  .json-hero-media-img {
+    display: block;
+    width: 100%;
+    /* 4:5 rather than 5:4. The hero photo is an interior standing in for a
+       product; cropped landscape it becomes a wide strip of somebody's living
+       room, cropped portrait it reads as an elevation of a single door. */
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    border-radius: var(--radius-media);
+  }
+
+  /* A framed hero image gets a soft inner edge so it does not float on the
+     band's flat colour. */
+  .json-hero-grid > .json-media {
+    border-radius: var(--radius-media);
+    overflow: hidden;
+  }
+
+  .json-hero-grid > .json-media img {
+    aspect-ratio: 4 / 5;
+  }
+
+  /* ---- Hero background veil ------------------------------------------ */
+  /* Photographed bands carry white copy, so the veil is what makes it legible.
+     The single 170deg gradient this replaces had to compromise: measured on the
+     homepage hero, the eyebrow sat at 2.39:1, the title at 2.42:1 and the body
+     copy at 1.82:1 — all under WCAG AA. Two axis-aligned scrims fix that without
+     flattening the picture. The 90deg pass is weighted to the left, where the
+     copy column lives, and fades out over the right third so the door and the
+     room beyond it stay bright. The 0deg pass ramps up the bottom edge for the
+     button row and the wide caption strip in the finish band below. Measured
+     after the change: hero copy 4.75:1–12.28:1, finish band 4.63:1–8.81:1. */
+  .json-module.is-hero.has-bg-image,
+  .json-module.has-bg-image {
+    background-image:
+      linear-gradient(
+        90deg,
+        rgba(15, 18, 22, 0.82) 0%,
+        rgba(15, 18, 22, 0.72) 33%,
+        rgba(15, 18, 22, 0.32) 61%,
+        rgba(15, 18, 22, 0.1) 100%
+      ),
+      linear-gradient(
+        0deg,
+        rgba(15, 18, 22, 0.6) 0%,
+        rgba(15, 18, 22, 0.26) 33%,
+        rgba(15, 18, 22, 0) 64%
+      ),
+      var(--section-image, none);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+
+  /* The finish band sits behind a full-bleed photograph of warm wood finishes
+     (walnut slats, oak floor, a door and a lit niche). Under the cold neutral
+     scrim above, warm wood desaturates toward grey; a warm scrim keeps the same
+     luminance (copy contrast is unchanged) so the band stays in the
+     walnut/tortora family and matches the finish ladder it holds. Scoped to the
+     finish band so the hero keeps its cool anthracite scrim. */
+  .json-module.module-finish-decor.has-bg-image:not(.is-hero) {
+    background-image:
+      linear-gradient(
+        90deg,
+        rgba(26, 19, 14, 0.82) 0%,
+        rgba(26, 19, 14, 0.72) 33%,
+        rgba(26, 19, 14, 0.32) 61%,
+        rgba(26, 19, 14, 0.1) 100%
+      ),
+      linear-gradient(
+        0deg,
+        rgba(26, 19, 14, 0.6) 0%,
+        rgba(26, 19, 14, 0.26) 33%,
+        rgba(26, 19, 14, 0) 64%
+      ),
+      var(--section-image, none);
+  }
+
+  .json-module.has-bg-image > .json-module-inner {
+    position: relative;
+  }
+
+  /* ---- Lists and rows in modules -------------------------------------- */
+  .json-bullets {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .json-bullets li {
+    position: relative;
+    padding-left: var(--space-6);
+    color: var(--body-color, var(--muted));
+    font-size: var(--fs-6);
+  }
+
+  .json-bullets li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.55em;
+    width: 0.75rem;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  .json-button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+
+  .json-download-row {
+    margin-top: var(--space-4);
+  }
+
+  .json-chip-row,
+  .json-filter-row,
+  .json-benefit-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+  }
+
+  .json-chip,
+  .json-benefit {
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--soft);
+    color: var(--ink);
+    font-size: var(--fs-6);
+    font-weight: 600;
+  }
+
+  .json-chip strong {
+    color: var(--accent-ink);
+  }
+
+  /* ---- Finish swatches ------------------------------------------------- */
+  /* The legacy sheet draws these as 72px squares with a 12px radius and a
+     drop shadow, and the product page dresses the first three in faux wood
+     grain with `!important`. On the home page the six finishes are now real
+     colours, so they read as a material ladder instead of a row of labels.
+     Selectors are raised to `.json-module …` because the swatch rules live in
+     the legacy layer, which outranks components at equal specificity. */
+  .json-module .json-finish-swatches {
+    gap: var(--space-5);
+    margin-top: var(--space-5);
+  }
+
+  .json-module .json-swatch {
+    width: auto;
+    min-width: 5.5rem;
+    gap: var(--space-2);
+  }
+
+  /* Six swatches labelled at 390px wrapped into three rows of two, which cost
+     122px of the one band on the page that had room to spare. Three per row
+     fits inside the 350px mobile measure (3 × 88 + 2 × 24), so the ladder reads
+     as one block again and the band gets 120px shorter. */
+  @media (max-width: 680px) {
+    .json-module .json-finish-swatches {
+      gap: var(--space-3) var(--space-4);
+    }
+
+    .json-module .json-swatch {
+      flex: 0 0 calc(33.333% - var(--space-3));
+      min-width: 0;
+    }
+
+    .json-module .json-swatch-chip {
+      height: 3.5rem;
+    }
+
+    .json-module .json-swatch-label {
+      font-size: var(--fs-7);
+    }
+  }
+
+  .json-module .json-swatch-chip {
+    width: 100%;
+    height: 4.5rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    box-shadow: none;
+  }
+
+  /* On a dark band the chip edge disappears against the ground unless it is
+     drawn in light. The band's own `--line` is already a white alpha, so this
+     only has to drop the light-surface drop shadow. */
+  [data-surface="dark"] .json-module .json-swatch-chip,
+  .is-dark .json-swatch-chip,
+  .is-hero .json-swatch-chip {
+    box-shadow: none;
+  }
+
+  .json-module .json-swatch-label {
+    font-size: var(--type-meta);
+    font-weight: 500;
+    line-height: var(--lh-snug);
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+  }
+
+  /* The step badge was positioned absolute top-left by the legacy sheet, which
+     assumed every such card starts with a photo (the badge sat on the image).
+     Cards that have no media — case-study strengths, product process steps —
+     then lost the badge on top of their own <h3>: "01" printed over the first
+     word of "Custom Solutions". It is an in-flow badge here, so it always
+     occupies its own line whether or not a photo precedes it. */
+  .json-step-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: fit-content;
+    height: auto;
+    min-width: 1.75rem;
+    margin-bottom: var(--space-2);
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-size: var(--fs-7);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.4;
+    position: static;
+  }
+
+  .json-thumbs-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+
+  .json-thumb {
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+  }
+
+  .json-thumb img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .json-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+    gap: var(--gap, var(--space-5));
+  }
+
+  /* A photo-only row. The template stamps --columns from how many photos the
+     row actually holds, so one photo spans the shell and two split it evenly —
+     the authored --columns describes the section's text grid and does not apply
+     here. Without this, a lone photo stretched to 1440px printed 1080px tall. */
+  .json-grid-media {
+    grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
+  }
+
+  /* A fixed 512px cap turned a 4:3 photo into a 1440x1080 box that was then
+     clipped in half — 53% of every full-width media band was cut away, all of
+     it from the bottom, because the box was shorter than the intrinsic height.
+     A ratio on the container cuts predictably at every width instead, and the
+     authored --media-height (220px) is deliberately not used here: it is a
+     legacy value that would make the bands smaller still. */
+  .json-grid-media > .json-media {
+    aspect-ratio: 16 / 7;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  .json-grid-media > .json-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  /* The grid had exactly two breakpoints — 980 and 640 — while the data authors
+     --columns up to 6. At 1024px a six-up icon band and a five-up product row
+     both rendered at 182px per card: narrower than the 220px the card body needs
+     for a two-line heading, so every title wrapped to three lines and the cards
+     grew taller than the content they held. Below 1180 the authored count stops
+     being honoured and the row re-flows on a real minimum width instead, which
+     caps the worst case at "as many as fit and no fewer". */
+  @media (max-width: 1180px) {
+    .json-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    }
+  }
+
+  @media (max-width: 980px) {
+    .json-grid,
+    .footer-json-grid,
+    .home-json-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    /* A five-up card row collapsing straight to a single column is what made
+       the mobile page 10181px tall: five product cards stacked vertically cost
+       ~2100px of scroll for one band, so the homepage's last band alone was
+       longer than the hero, the categories and the advantages put together.
+       Two columns keeps the tiles readable (167px each at 390px, with the card
+       body's two-line heading floor) and halves every card band. The footer
+       still goes to one column because it is text, not tiles. */
+    .json-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .footer-json-grid,
+    .home-json-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ---- Eyebrow / kicker ----------------------------------------------- */
+  /* Neutral ink, not gold.
+     -------------------------------------------------------------------------
+     Measured on the built page, the gold eyebrow was NOT a contrast failure —
+     the light-surface value is #8a6234 at 5.19:1, comfortably AA. The reason to
+     change it is different: in the seven brands fetched, not one colours its
+     eyebrow with the accent. Dierre and Rimadesio use a neutral (#2c2c2c /
+     #444) and distinguish the label by size, weight and tracking instead. Gold
+     here made a 13px all-caps label the second-most prominent thing in every
+     band, competing with the headline it was supposed to introduce.
+
+     Weight goes to 600 and tracking stays at 0.12em, which is inside the
+     0.10–0.13em range the reference sites cluster in (VOLA .13em, Garofoli
+     .12em). */
+  .json-eyebrow,
+  .eyebrow,
+  .door-product-kicker,
+  .door-article-category,
+  .json-kicker {
+    margin: 0 0 var(--space-3);
+    color: var(--ink-2);
+    font-size: var(--fs-7);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .is-hero .json-eyebrow,
+  .is-dark .json-eyebrow,
+  .is-hero .json-kicker,
+  .is-dark .json-kicker,
+  .is-hero .door-product-kicker {
+    color: rgba(255, 255, 255, 0.78);
+  }
+
+  .json-title {
+    margin: 0 0 var(--space-4);
+    /* The page data drives per-section colours through --title-color. Honouring
+       it here matters because this file sits in a later cascade layer than the
+       generated legacy stylesheet, so a bare `color: var(--ink)` would silently
+       repaint every dark band's headline with dark ink. */
+    color: var(--title-color, var(--ink));
+    /* The data file authors a per-section --title-size (66 of them: 18px for a
+       small band headline up to 72px for a banner). Honouring the token brings
+       back the intended hierarchy. Two things changed from the earlier version:
+       the FLOOR is now --type-statement rather than 22px, because a 30px band
+       title sitting above 21px card headings reads as a caption; and the face
+       is the display stack, so a statement looks like a statement. */
+    font-size: clamp(var(--type-statement), var(--title-size, var(--type-band)), 4rem);
+    font-family: var(--font-display);
+    /* 400, not 700. A display face at 4rem with bold stems closes the counters
+       and turns a page title into a masthead; the face already carries the
+       weight of a headline at this size. */
+    font-weight: 400;
+    /* Tracks the size it is applied to. A band title runs 32-42px and a page
+       banner runs 64-72px, and the same -0.02em that suits the small one leaves
+       the large one visibly loose: at 72px that is 1.44px of air per gap, which
+       is why the banner headlines read as spaced-out rather than set. This was
+       measured on the built page — h1 was landing at -1.28px because this rule
+       outranks the bare `h1` selector, so tightening `h1` alone changed
+       nothing. The clamp below ties tracking to the rendered size instead. */
+    letter-spacing: clamp(-0.05em, calc(-0.02em - 0.0003 * (1em - 1rem)), -0.02em);
+    line-height: var(--lh-tight);
+    text-wrap: balance;
+  }
+
+  /* The banner/hero case, where the display size is largest and the tracking
+     has to be tightest. Declared separately rather than inside the clamp above
+     because `--title-size` is authored per section and is not a length the
+     calc() above can resolve against. */
+  .is-hero .json-title,
+  .json-module.is-hero .json-title,
+  .is-page-banner .json-title {
+    font-size: clamp(2.5rem, var(--title-size, var(--type-display)), 5rem);
+    letter-spacing: -0.045em;
+  }
+
+  /* /applications/ builds its banner by hand instead of going through the page
+     module renderer, so its section carries is-page-banner but not is-hero.
+     That made it the one page whose title rendered at the section-heading size
+     (40px) while every other banner rendered at 72px — a visible drop in rank
+     for the page the footer links to from every screen. A banner is a banner
+     regardless of which template drew it. */
+  .json-module.is-page-banner > .json-module-inner > .json-title {
+    font-size: clamp(2.25rem, var(--title-size, var(--type-display)), 4.75rem);
+  }
+
+  /* Section headings inside a module (not the page title above the fold) are
+     not page titles and should not compete with the h1, so they take a lower
+     ceiling than a hero. */
+  .json-section-head .json-title,
+  .json-module:not(.is-hero):not(.is-page-banner) > .json-module-inner > .json-title {
+    font-size: clamp(var(--type-statement), var(--title-size, var(--type-band)), 3rem);
+  }
+
+  .json-subtitle {
+    margin: 0 0 var(--space-3);
+    color: var(--subtitle-color, var(--ink-2));
+    font-size: var(--fs-4);
+    font-weight: 500;
+    line-height: var(--lh-snug);
+  }
+
+  .json-body {
+    margin: 0;
+    color: var(--body-color, var(--muted));
+    /* Same story as --title-size: the data authors --body-size (66 values,
+       12px–18px) and this rule ignored all of them. 14px is the floor because
+       body copy below that stops being readable on a laptop. */
+    font-size: clamp(0.875rem, var(--body-size, var(--fs-5)), 1.25rem);
+    line-height: var(--lh-body);
+  }
+
+  /* Light copy on a dark band. Kept as a fallback only: when the page data
+     supplies --body-color / --subtitle-color those win, so a section that is
+     light-on-dark by data stays correct instead of being overridden here. */
+  .is-hero .json-body,
+  .is-dark .json-body,
+  .is-hero .json-subtitle,
+  .is-dark .json-subtitle {
+    color: var(--body-color, var(--subtitle-color, rgba(255, 255, 255, 0.82)));
+  }
+
+  .json-section-head {
+    max-width: 46rem;
+    margin-bottom: var(--space-6);
+  }
+
+  /* ---- Footer --------------------------------------------------------- */
+  /* The footer sits outside every data-surface subtree, so it only ever sees
+     :root tokens. It paints #1b2024 from --footer-bg, but --accent-ink kept its
+     light-surface value #8a6234 — 2.80:1 on that ground, which is the one
+     confirmed WCAG 2.4.11 failure on the site (a keyboard user's focus ring was
+     nearly invisible down here) and the same defect on every dark band's
+     kicker at 2.83:1. Re-declaring the ink pair on the footer gives it the
+     dark-surface values it should always have had. */
+  .site-footer,
+  .footer-cta {
+    --accent-ink: #e0bd8c;
+    --line: rgba(255, 255, 255, 0.16);
+    --line-strong: rgba(255, 255, 255, 0.28);
+  }
+
+  .site-footer {
+    padding-block: var(--space-8) var(--space-6);
+    background: var(--footer-bg, #1b2024);
+    color: rgba(255, 255, 255, 0.86);
+  }
+
+  .footer-json-grid {
+    display: grid;
+    grid-template-columns: 1.4fr repeat(3, 1fr);
+    gap: var(--space-6) var(--space-5);
+  }
+
+  .footer-json-brand strong {
+    display: block;
+    margin-bottom: var(--space-3);
+    font-size: var(--fs-4);
+    letter-spacing: -0.01em;
+  }
+
+  .footer-json-brand p {
+    max-width: 34ch;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: var(--fs-6);
+  }
+
+  .footer-json-col > strong {
+    display: block;
+    margin-bottom: var(--space-3);
+    color: #fff;
+    font-size: var(--fs-6);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .footer-json-col a,
+  .footer-json-col span {
+    display: block;
+    padding-block: var(--space-1);
+    color: rgba(255, 255, 255, 0.66);
+    font-size: var(--fs-6);
+    text-decoration: none;
+    transition: color var(--dur-fast) var(--ease);
+  }
+
+  .footer-json-col a:hover,
+  .footer-json-col a:focus-visible {
+    color: #fff;
+  }
+
+  .footer-json-bottom {
+    margin-top: var(--space-7);
+    padding-top: var(--space-4);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.5);
+    font-size: var(--fs-7);
+  }
+
+  @media (max-width: 900px) {
+    .footer-json-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    .footer-json-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ---- Closing CTA band ----------------------------------------------- */
+  /* Sits between the page body and the footer link matrix. It is deliberately
+     not part of .site-footer: the footer is dark, and a dark on dark band
+     dissolves into it. This is the page's last spoken sentence, so it gets the
+     accent surface and the full shell width. */
+  .footer-cta {
+    padding-block: var(--section-pt-quiet) var(--section-pb-quiet);
+    background: var(--soft-2);
+    border-top: 1px solid var(--line);
+  }
+
+  .footer-cta-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5) var(--space-7);
+  }
+
+  .footer-cta-copy {
+    flex: 1 1 22rem;
+    max-width: 42rem;
+  }
+
+  .footer-cta-copy .json-title {
+    font-size: clamp(1.375rem, 2.4vw, 2rem);
+  }
+
+  .footer-cta-copy .json-body {
+    margin-top: var(--space-3);
+  }
+
+  .footer-cta-button {
+    flex: 0 0 auto;
+  }
+
+  @media (max-width: 640px) {
+    .footer-cta-button {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  /* ---- FAQ accordion -------------------------------------------------- */
+  /* Built on <details>/<summary> so it works with JavaScript disabled and is
+     announced correctly by screen readers. The default triangle marker is
+     replaced by a rotating plus, which reads as "expandable" at a glance. */
+  .json-faq-list {
+    display: grid;
+    gap: var(--space-3);
+    /* The accordion used to stop at 900px inside a 1440px band, so on
+       /support/ the three cards above it ran the full width and the FAQ rows
+       stopped 540px short — the band looked clipped rather than composed. A
+       question is one line; the row can run the band's width. */
+    max-width: none;
+  }
+
+  .json-faq-item {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card-bg, var(--paper));
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  .json-faq-item > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-height: 48px;
+    padding: var(--space-4) var(--space-5);
+    cursor: pointer;
+    font-family: var(--font-heading);
+    font-size: var(--fs-4);
+    font-weight: 600;
+    color: var(--title-color, var(--ink));
+    list-style: none;
+  }
+
+  .json-faq-item > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .json-faq-item > summary:hover {
+    background: var(--accent-soft);
+  }
+
+  .json-faq-item > summary:focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: -2px;
+  }
+
+  .json-faq-marker {
+    flex: 0 0 auto;
+    position: relative;
+    width: 14px;
+    height: 14px;
+  }
+
+  .json-faq-marker::before,
+  .json-faq-marker::after {
+    content: "";
+    position: absolute;
+    inset: 6px 0 auto;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent-ink);
+    transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+  }
+
+  .json-faq-marker::after {
+    transform: rotate(90deg);
+  }
+
+  .json-faq-item[open] .json-faq-marker::after {
+    transform: rotate(0deg);
+    opacity: 0;
+  }
+
+  .json-faq-answer {
+    padding: 0 var(--space-5) var(--space-4);
+    color: var(--body-color, var(--muted));
+  }
+
+  .json-faq-answer > p {
+    margin: 0;
+  }
+
+  /* ---- Forms ---------------------------------------------------------- */
+  /* The legacy sheet fixed this at `0.92fr 0.62fr`, a two-track grid whether or
+     not the section had anything for the left track. Three wrong answers came
+     before this one and each measured worse than the last: with the benefit
+     chips filtered out (they are claims, so most are) the form sat in the
+     narrow right column beside an empty half-page; `auto-fit` then stretched
+     the single remaining child so every input was 1374px wide; capping and
+     centring it at 1024px fixed the field width but pulled the form's left
+     edge 208px inside the section heading and media row above it, so the band
+     read as two unrelated columns. The band is one track now, the chips are a
+     row inside it, and the form runs the band's full width. */
+  .json-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  /* The wrapper stays a plain block: the chip row it holds is already a flex
+     row with its own spacing, and the class remains as the template's signal
+     for "this band has chips", which the band's own gap then spaces away from
+     the form. */
+
+  /* A media row inside the same band used to run straight into the form with a
+     measured 0px between them — the form's white card landed flush under the
+     photograph and read as part of it. */
+  .json-grid-media + .json-form-grid {
+    margin-top: var(--space-7);
+  }
+
+  /* The form is a field grid that shares the band's edges. A capped, centred
+     1024px form was the second wrong answer: the section heading and every
+     media row in the same band start at the band's left edge, so the form's
+     left edge sat 208px inside them and the band read as two unrelated
+     columns. Width is now the band's width and the columns are stated rather
+     than left to `auto-fit`, which gave 3 columns at 1440px but collapsed a
+     narrow track to a single column of 500px-tall fields. Three fields per row
+     at 1440px measures ~442px each; below 1100px it is two, below 720px one.
+     Message, submit, status and the honeypot span every column. */
+  .json-form {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-5);
+    width: 100%;
+    max-width: none;
+    /* The form is not a box.
+       ---------------------------------------------------------------------
+       It used to be a bordered, rounded, shadowed card holding the fields —
+       the "contact form module" every B2B template ships. The reference sites
+       do the opposite: Rimadesio's inputs are `background:transparent;
+       border:1px solid #000` with no wrapper at all, and FritsJurgens pads the
+       field itself rather than a container around it.
+
+       Dropping the wrapper also fixes a hierarchy problem this page had: the
+       form card was visually the same object as a product card (same radius,
+       same hairline, same paper fill), so the most important action band on
+       the site read as one more tile. With the box gone the fields sit
+       directly on the band and the submit button becomes the only object.
+       Padding is kept so the fields do not touch the band edge. */
+    padding: var(--space-6) 0 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  @media (max-width: 1100px) {
+    .json-form {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* Every field is wrapped in a .json-form-field so the label can float INSIDE
+     the control's own box and the error message can hang beneath it without
+     joining the form's field grid. The wrapper is the grid item; the label and
+     the control are its children. */
+  .json-form-field {
+    display: grid;
+    position: relative;
+    min-width: 0;
+    gap: 0;
+  }
+
+  .json-form > .json-form-field:has(textarea),
+  .json-form > button,
+  .json-form > .form-status,
+  .json-form > small,
+  .json-form > .hp-field {
+    grid-column: 1 / -1;
+  }
+
+  /* The status line is written by form.js after a submit. Empty, it still
+     occupied a spanning row and added its row gap above the first field. */
+  .json-form > .form-status:empty {
+    display: none;
+  }
+
+  @media (max-width: 720px) {
+    .json-form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .json-form label {
+    display: grid;
+    gap: var(--space-2);
+    color: var(--ink);
+    font-size: var(--fs-6);
+    font-weight: 600;
+  }
+
+  /* ---- Floating labels --------------------------------------------------
+     The authored hint text is no longer a native placeholder on text fields;
+     it is the caption itself, parked inside the control and lifted into the
+     border on focus or when the field holds a value. Pure CSS: the state test
+     is :focus-within and :not(:placeholder-shown), so no script runs per
+     keystroke and nothing is measured.
+
+     The lift is transform-only (translate + scale), not font-size. Animating
+     font-size would re-wrap the caption and invalidate the control's line
+     boxes on every frame; scaling paints the same glyphs smaller from a fixed
+     layout position. Because the caption is out of flow from the start, the
+     float cannot move anything either. */
+  .json-form-field:not([data-float="off"]) > label {
+    position: relative;
+    display: block;
+    gap: 0;
+  }
+
+  .json-form-field:not([data-float="off"]) .json-form-label {
+    position: absolute;
+    top: 0.75rem;
+    left: calc(var(--space-4) + 1px);
+    right: calc(var(--space-4) + 1px);
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--fs-5);
+    font-weight: 400;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    transform-origin: left top;
+    transition:
+      transform var(--dur-quick) var(--ease-out-expo),
+      color var(--dur-quick) var(--ease),
+      opacity var(--dur-quick) var(--ease);
+  }
+
+  /* Room for the floated caption. Applied only to fields that float, so the
+     select and upload rows keep their 44px control height. */
+  .json-form-field:not([data-float="off"]) :is(input, textarea) {
+    min-height: 3.4rem;
+    padding-top: 1.35rem;
+    padding-bottom: 0.35rem;
+  }
+
+  .json-form-field:not([data-float="off"]) textarea {
+    min-height: 9rem;
+    line-height: 1.5;
+  }
+
+  /* Floated: 0.72 scale upward into the control's top inset. Two triggers —
+     the field is focused, or it has content — and the filled case is why the
+     markup kept a one-space placeholder on every text control: with a real
+     placeholder the caption would have started hidden. */
+  .json-form-field:not([data-float="off"]):focus-within .json-form-label,
+  .json-form-field:not([data-float="off"]):has(input:not(:placeholder-shown)) .json-form-label,
+  .json-form-field:not([data-float="off"]):has(textarea:not(:placeholder-shown)) .json-form-label {
+    transform: translateY(-0.62rem) scale(0.72);
+    color: var(--ink-2);
+  }
+
+  .json-form-field:not([data-float="off"]):has(.json-form-required) .json-form-label::after {
+    content: " *";
+    color: var(--accent-ink);
+  }
+
+  /* The asterisk that used to ride the caption inline is now a suffix painted
+     by the rule above; the in-flow copy would double it, so hide just that one
+     inside a floating field. */
+  .json-form-field:not([data-float="off"]) .json-form-required {
+    display: none;
+  }
+
+  /* Enhanced comboboxes join the floating-label layout.
+     The template ships data-float="off" on every select because a native
+     <select> paints its own option text inside the box — with the caption
+     in-box the two would overlap. select.js deletes the attribute after it
+     has built the trigger, and from then on the caption is the only text in
+     the box until a value is chosen.
+
+     Before this, the select row stacked its caption above the control: the
+     field was 83px tall with the control starting 32px down, while the
+     floating fields beside it were 56px with the control at the top. Two
+     label shapes in one row is what read as "not aligned". */
+  .json-form-field:not([data-float="off"]) .json-select-trigger {
+    min-height: 3.4rem;
+    padding-top: 1.35rem;
+    padding-bottom: 0.35rem;
+  }
+
+  /* Empty: the caption stands in for the placeholder, so the trigger's own
+     "Select…" copy would print the prompt twice. */
+  .json-form-field:not([data-float="off"]) .json-select[data-empty="true"] .json-select-label {
+    opacity: 0;
+  }
+
+  /* Chosen: the trigger now carries the value, so the caption lifts out of
+     the box exactly like a filled text input does. */
+  .json-form-field:not([data-float="off"]):has(.json-select:not([data-empty="true"])) .json-form-label {
+    transform: translateY(-0.62rem) scale(0.72);
+    color: var(--ink-2);
+  }
+
+  /* The label text and its required marker share one grid item. As separate
+     children of the grid they landed on their own rows, so every required
+     field printed its label, then a lone asterisk on the next line, then the
+     input — three stacked rows where the design has two. */
+  .json-form-label {
+    display: inline;
+  }
+
+  .json-form-required {
+    color: var(--accent-ink);
+  }
+
+  .json-form input,
+  .json-form select,
+  .json-form textarea {
+    width: 100%;
+    min-height: var(--site-button-height);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--fs-5);
+    transition:
+      border-color var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease);
+  }
+
+  .json-form textarea {
+    min-height: 8rem;
+    resize: vertical;
+  }
+
+  /* ---- Validation feedback ----------------------------------------------
+     Three signals on one event, each carried by a different sense so a reader
+     who misses one still gets the other two: the field moves (motion), the
+     edge turns red (colour), and a sentence appears beneath it (text). The
+     message is the load-bearing one — the shake is a nudge, not information.
+
+     Nothing here is keyed on :invalid. A field is :invalid from the moment the
+     page loads (an empty required input is invalid before anyone touches it),
+     so styling on it would paint every required field red at rest. form.js
+     writes [data-invalid="true"] only after a submit attempt. */
+  .json-form-error {
+    display: block;
+    /* Collapsed to nothing at rest: the message slot sits under every field, and
+       reserving its line height in all of them would have opened a 20px gutter
+       between every row of the form. */
+    max-height: 0;
+    margin-top: 0;
+    overflow: hidden;
+    color: var(--danger);
+    font-size: var(--fs-7);
+    font-weight: 500;
+    line-height: 1.4;
+    /* translate/opacity only — the two properties the compositor owns. The
+       margin is animated in step because the line has to be given room as it
+       appears; it is one 4px step on a submit, not a per-frame cost. */
+    opacity: 0;
+    translate: 0 -2px;
+    transition:
+      max-height var(--dur) var(--ease-out-expo),
+      margin-top var(--dur) var(--ease-out-expo),
+      opacity var(--dur) var(--ease),
+      translate var(--dur) var(--ease-out-expo);
+  }
+
+  .json-form-field[data-invalid="true"] .json-form-error:not(:empty) {
+    max-height: 4rem;
+    margin-top: var(--space-2);
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  /* The red edge goes on the control, not on the wrapper, so the :focus ring
+     and the invalid state can coexist without two outlines stacking. */
+  .json-form-field[data-invalid="true"] :is(input, textarea),
+  .json-form-field[data-invalid="true"] .json-select-trigger {
+    border-color: var(--danger);
+  }
+
+  .json-form-field[data-invalid="true"] :is(input, textarea):focus {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px var(--danger-soft);
+    outline: none;
+  }
+
+  /* The caption turns to match, so the red reads as belonging to the whole
+     field rather than only to the box. */
+  .json-form-field[data-invalid="true"] .json-form-label {
+    color: var(--danger);
+  }
+
+  /* Two and a half cycles in 340ms. Deliberately short and small: a shake that
+     lasts longer than a third of a second reads as the layout being broken
+     rather than as a rejection, and 6px is enough to register without moving
+     the eye's fixation off the field. Applied to the wrapper so the label, the
+     control and the message travel together. */
+  .json-form-field[data-invalid="true"] {
+    animation: door-shake 340ms var(--ease);
+  }
+
+  @keyframes door-shake {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    16% {
+      translate: -6px 0;
+    }
+    33% {
+      translate: 5px 0;
+    }
+    50% {
+      translate: -4px 0;
+    }
+    66% {
+      translate: 3px 0;
+    }
+    83% {
+      translate: -2px 0;
+    }
+  }
+
+  /* ---- Dropdowns --------------------------------------------------------
+     The native popup cannot be styled — the operating system paints the hover
+     row, so on Windows it is a hard system blue in the system UI face. Two
+     layers fix that:
+
+       1. Below, the native <select> itself is drawn like every other field
+          (appearance: none + our own chevron). This is what a visitor without
+          JavaScript sees, and it is already better than the OS default.
+       2. When assets/js/select.js runs it adds `.json-select` around the field
+          and paints the listbox itself, which is what the rules after this
+          block style. The real <select> stays in the DOM as the value source
+          and is clipped, not hidden — `display: none` on a required control
+          makes Chrome refuse the submission entirely. */
+  .json-form select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: calc(var(--space-4) + 1.5rem);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5' fill='none' stroke='%231b2024' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right var(--space-4) center;
+    background-size: 1rem 1rem;
+    cursor: pointer;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .json-form select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5' fill='none' stroke='%23e8eaec' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+    .json-module[data-surface="light"] .json-form select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5' fill='none' stroke='%231b2024' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+  }
+
+  /* Enhanced: the real control keeps its id (so <label for> still resolves),
+     its name (so FormData still carries it) and its required flag. Clipping it
+     preserves focusability, which is what keeps native validation from
+     refusing the submit outright. */
+  .json-form select.json-select-native {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    background-image: none;
+    pointer-events: none;
+  }
+
+  .json-select {
+    position: relative;
+    display: block;
+    min-width: 0;
+  }
+
+  .json-select-trigger {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--site-button-height);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--fs-5);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color var(--dur-fast) var(--ease),
+      box-shadow var(--dur-fast) var(--ease),
+      background-color var(--dur-fast) var(--ease);
+  }
+
+  .json-select-trigger:hover {
+    border-color: var(--accent);
+  }
+
+  .json-select-trigger:focus-visible,
+  .json-select[data-open="true"] .json-select-trigger {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  /* This rule sits after the field-level [data-invalid] block, so it wins on
+     equal specificity. It must therefore speak the same language as the text
+     inputs — the danger red — or a failed select looks like a focus ring while
+     its neighbours look like errors. */
+  .json-select[data-invalid="true"] .json-select-trigger {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px var(--danger-soft);
+  }
+
+  .json-select-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The placeholder state is muted so an untouched control does not read as a
+     filled one — the native select does this too, we just carry it over. No
+     opacity on top of --muted: at 85% it lands on 3.6:1 against white, under the
+     4.5:1 the rest of the form holds, and this is the control's own text, not a
+     hint that vanishes once you type. */
+  .json-select[data-empty="true"] .json-select-label {
+    color: var(--muted);
+  }
+
+  .json-select-chevron {
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    color: var(--muted);
+    transition: transform var(--dur-move) var(--ease-out-expo), color var(--dur-fast) var(--ease);
+  }
+
+  .json-select[data-open="true"] .json-select-chevron {
+    transform: rotate(180deg);
+    color: var(--accent-ink);
+  }
+
+  .json-select-panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    max-height: 18rem;
+    overflow-y: auto;
+    padding: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-raise, var(--paper));
+    box-shadow: var(--shadow);
+    /* Opens downward from the trigger, so it should not animate from the page
+       edge like a modal would — a short drop reads as the list unfolding. */
+    animation: select-drop var(--dur-move) var(--ease-out-expo);
+  }
+
+  @keyframes select-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .json-select-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: calc(var(--radius-sm) - 1px);
+    color: var(--ink-2);
+    font-size: var(--fs-5);
+    line-height: var(--lh-snug);
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  }
+
+  .json-select-option-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .json-select-option[data-placeholder="true"] {
+    color: var(--muted);
+  }
+
+  /* `is-active` covers hover AND keyboard movement, so the two can never show
+     two different rows as focused. */
+  .json-select-option.is-active {
+    background: var(--soft-2);
+    color: var(--ink);
+  }
+
+  .json-select-option[data-selected="true"] {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+
+  .json-select-option[data-selected="true"].is-active {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .json-select-check {
+    flex: 0 0 auto;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--accent-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .json-select-panel {
+      animation: none;
+    }
+    .json-select-chevron {
+      transition: none;
+    }
+  }
+
+  /* ---------------------------------------------------------------
+     Attachment dropzone (progressively added by assets/js/upload.js)
+     The server renders the link field; everything below only exists once
+     /api/upload has confirmed it can actually store bytes.
+     --------------------------------------------------------------- */
+
+  .json-upload {
+    /* Positioning context for the clipped file input, so pinning it to 0/0
+       keeps it inside this block instead of the nearest field wrapper. */
+    position: relative;
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .json-upload-zone {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-6) var(--space-5);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--soft);
+    color: var(--ink-2);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+  }
+
+  .json-upload-zone:hover,
+  .json-upload-zone.is-dragging {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .json-upload-zone:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .json-upload-title {
+    font-size: var(--fs-5);
+    font-weight: 600;
+    line-height: var(--lh-snug);
+  }
+
+  .json-upload-hint {
+    color: var(--muted);
+    font-size: var(--fs-7);
+  }
+
+  /* Clipped, not hidden: a display:none file input is unreachable by keyboard,
+     and the same trap was already paid for once on the select control.
+     It is pinned to the container's origin on purpose: an absolutely positioned
+     1px box that keeps its static position still contributes that position to
+     the scrollable area, which pushed the document 806px wide on a 390px
+     viewport even though the box itself is invisible. */
+  .json-upload-input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* Empty slots must not open a gap in the grid: the list and the live region
+     only exist visually once there is something to say. */
+  .json-upload-list:empty,
+  .json-upload-status:empty {
+    display: none;
+  }
+
+  .json-upload-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .json-upload-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    font-size: var(--fs-6);
+  }
+
+  .json-upload-row.is-busy {
+    border-color: var(--accent-line);
+  }
+
+  .json-upload-row.is-error {
+    border-color: var(--danger, #b3261e);
+  }
+
+  .json-upload-name {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .json-upload-meta {
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-size: var(--fs-7);
+  }
+
+  .json-upload-row.is-error .json-upload-meta {
+    color: var(--danger, #b3261e);
+  }
+
+  .json-upload-remove {
+    flex: 0 0 auto;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--fs-5);
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .json-upload-remove:hover,
+  .json-upload-remove:focus-visible {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .json-upload-status {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-7);
+    line-height: var(--lh-snug);
+    min-height: 1.2em;
+  }
+
+  .json-upload-fallback,
+  .json-upload-unavailable {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-7);
+    line-height: var(--lh-snug);
+  }
+
+  /* The file field is optional, so it never gets the required marker, but the
+     wrapper keeps the same vertical rhythm as every other field. */
+  .json-form-file {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .json-form input:focus-visible,
+  .json-form select:focus-visible,
+  .json-form textarea:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .json-form input::placeholder,
+  .json-form textarea::placeholder {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+
+  .json-form small {
+    color: var(--muted);
+    font-size: var(--fs-7);
+    line-height: var(--lh-body);
+  }
+
+  /* Honeypot: off-screen, never focusable, never announced. */
+  .json-form .hp-field {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  /* ---- Breadcrumbs ---------------------------------------------------- */
+  .breadcrumbs,
+  .door-product-breadcrumb,
+  .door-article-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+    color: var(--muted);
+    font-size: var(--fs-7);
+  }
+
+  .breadcrumbs a,
+  .door-product-breadcrumb a,
+  .door-article-breadcrumb a {
+    /* WCAG 2.2 AA wants a 24x24 minimum target. A breadcrumb link measured
+       36x21 because the type is small and the line box is short; the padding
+       is what brings the hit area up without changing the visual rhythm. */
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+
+  .breadcrumbs a:hover,
+  .door-product-breadcrumb a:hover,
+  .door-article-breadcrumb a:hover {
+    color: var(--accent-ink);
+  }
+
+  .is-hero .breadcrumbs,
+  .is-hero .breadcrumbs a {
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  /* ---- Feature strip -------------------------------------------------- */
+  /* A claim-filtered strip carries between one and six items, not six. A
+     6-track grid stretched the surviving item to the full 1262px and centred a
+     48px icon inside it — one claim looked like a banner. Items keep a reading
+     width and the row simply ends where the claims do. */
+  .door-product-benefit-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6) var(--space-7);
+    padding-block: var(--space-6);
+    border-top: 1px solid var(--line);
+  }
+
+  .door-product-benefit-strip article {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 22rem;
+    min-height: 0;
+    justify-items: start;
+    align-content: start;
+    padding: 0 0 0 var(--space-4);
+    border-left: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .door-product-benefit-strip h2 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--fs-5);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .door-product-benefit-strip p {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-6);
+  }
+
+  /* ---- Spec table ----------------------------------------------------- */
+  .json-spec-row,
+  .door-product-spec-table > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--line);
+  }
+
+  .json-spec-label,
+  .door-product-spec-table span {
+    color: var(--muted);
+    font-size: var(--fs-6);
+  }
+
+  .json-spec-value,
+  .door-product-spec-table strong {
+    color: var(--ink);
+    font-size: var(--fs-6);
+    font-weight: 600;
+    text-align: right;
+  }
+
+  /* ---- Chips / pills -------------------------------------------------- */
+  .json-chip,
+  .json-benefit {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--soft);
+    color: var(--ink-2);
+    font-size: var(--fs-6);
+    font-weight: 500;
+  }
+
+  .json-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--ink-2);
+    /* The filter bar is built from <button> elements by assets/js/filter.js, so
+       the UA stylesheet's font and background have to be reset explicitly —
+       without this the pills render in the OS UI font at 13px while the rest of
+       the page is in the body face. */
+    font-family: inherit;
+    font-size: var(--fs-6);
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      border-color var(--dur-fast) var(--ease),
+      color var(--dur-fast) var(--ease),
+      background-color var(--dur-fast) var(--ease);
+  }
+
+  a.json-filter-pill:hover,
+  a.json-filter-pill:focus-visible,
+  button.json-filter-pill:hover,
+  button.json-filter-pill:focus-visible {
+    border-color: var(--ink);
+    background: transparent;
+    color: var(--ink);
+  }
+
+  /* aria-pressed is the state the script toggles, so it is also the state the
+     stylesheet reads — one source of truth for "which filter is on".
+
+     Pressed used to be a gold fill. Now that the primary button is ink, a gold
+     chip would be the only gold-filled control left on the page, and it would
+     read as more important than the CTA beside it. Ink fill matches the button
+     language exactly: the selected filter looks like the same object as the
+     button that submits the form. */
+  .json-filter-pill[aria-pressed="true"] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .json-filter-pill[aria-pressed="true"]:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .json-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-5);
+  }
+
+  /* A filter that matches nothing must say so; an empty grid reads as a
+     rendering bug. */
+  .json-filter-empty {
+    margin-bottom: var(--space-5);
+    color: var(--body-color, var(--muted));
+    font-size: var(--fs-5);
+  }
+
+  /* Cards hidden by the filter are removed from layout entirely; `hidden` alone
+     loses to `.json-card`'s own `display` declaration. */
+  .json-grid > .json-card[hidden] {
+    display: none;
+  }
+
+  /* The grid's own section is focused programmatically when a category card
+     stops being a navigation and becomes an in-page filter. A ring around a
+     1500px band reads as a rendering bug to a mouse user, but a keyboard user
+     who just pressed Enter on an upstream card needs to see where the page
+     went — so the ring is kept for :focus-visible only. */
+  #product-grid:focus {
+    outline: none;
+  }
+  #product-grid:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: calc(var(--space-2) * -1);
+    border-radius: var(--radius-card);
+  }
+
+  /* Whenever the grid is the no-JS scroll destination, the browser follows
+     /products/?category=…#product-grid on its own; `html { scroll-padding-top:
+     96px }` already clears the 76px sticky header there, so no per-element
+     scroll-margin is added — stacking the two pushed the landing 188px down. */
+
+  /* ---- Product detail: bridging the legacy shell ---------------------- */
+  /* The product detail page is the one surface built outside this design
+     system. layouts/partials/product-detail.html emits no .json-module and no
+     data-section, and all of its geometry comes from assets/css/theme.css
+     (now inside `@layer legacy`), which means:
+       - its container is `--pdp-container: 1344px` while the header and every
+         other page use the 1440px shell, so the product page's left edge sits
+         48px inside the navigation above it;
+       - `--pdp-container` is fixed, so it does not follow the shell token;
+       - its h1 is Georgia while every other h1 is --font-display;
+       - it hard-codes 19 colours (#fbf7ef, #241d17, #6f6254, #a87839 …), so it
+         keeps a cream-and-serif look inside a dark page and ignores the
+         prefers-color-scheme tokens entirely;
+       - `.door-product-kicker` is `display: none` here, so the page has no
+         eyebrow at all.
+     Rewriting the template's structure is a separate, larger change. These
+     rules make the page agree with the shell instead: same container, same
+     heading font, same tokens for surface and text, and the kicker restored.
+     Everything below wins over `@layer legacy` by layer order alone. */
+
+  .door-product-reference-shell,
+  .door-product-reference-shell #main {
+    background: var(--paper);
+  }
+
+  .door-product-reference-shell .door-product-detail {
+    --pdp-container: var(--site-shell-container);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+  }
+
+  .door-product-reference-shell .door-product-detail .door-product-container {
+    width: min(var(--site-shell-container), 100% - (2 * var(--site-gutter)));
+  }
+
+  /* The kicker carries the product category. It was hidden on this page only,
+     which left the h1 with no context above it and no breadcrumb sibling on the
+     two pages whose trail is empty. */
+  .door-product-reference-shell .door-product-hero-copy .door-product-kicker {
+    display: revert;
+    margin-bottom: var(--space-3);
+    color: var(--accent-ink);
+    font-size: var(--fs-7);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  /* Georgia at weight 500 in a system-UI product is a different voice from the
+     rest of the site, and the browser gives it different metrics, so the hero
+     did not line up with the header. */
+  .door-product-reference-shell .door-product-hero-copy h1 {
+    /* Both bounds matter. The reference export capped the headline at 430px and
+       set it to 48px, so "Aurora Walnut Carbon Crystal Door" broke into four
+       lines inside a 580px column — a headline that looks cut off rather than
+       set. Removing the cap and letting the type clamp against the column fixes
+       the ragged stack: three lines at 1440, two at the wide end. */
+    max-width: none;
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 1.65rem + 2.3vw, 3.5rem);
+    /* 400 to match every other page title on the site. The product hero was
+       the last place still set bold, which made the one page a visitor lands on
+       from the collections plates speak in a heavier voice than the index that
+       sent them there. */
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: var(--lh-tight);
+    text-wrap: balance;
+  }
+
+  /* 11.5px next to a 56px serif headline is a caption, not a supporting line —
+     the copy read as a footnote attached to the title. Both body surfaces move
+     up to the site's own small-text step so the hierarchy is by size and weight
+     rather than by "large" versus "unreadable". */
+  .door-product-reference-shell .door-product-lede {
+    font-size: var(--fs-5);
+    line-height: var(--lh-body);
+  }
+
+  .door-product-reference-shell .door-product-feature-list li {
+    font-size: var(--fs-6);
+    line-height: var(--lh-snug);
+  }
+
+  /* The bullet marker is a 13px ring with a 3px dot, drawn by theme.css in
+     #aa7a3f — a third gold hex, and the one place gold survives inside a text
+     block. It is the only decoration left on the page, so it stays gold: the
+     brief was to demote gold to decoration, not to delete it, and a hairline
+     ring is exactly that. It is re-pointed at the token so the three gold hexes
+     (#b8894f, #a37139, #aa7a3f) stop being three separate opinions. */
+  .door-product-reference-shell .door-product-feature-list li::before {
+    border-color: var(--accent);
+    background: radial-gradient(circle, var(--accent) 0 3px, transparent 4px);
+  }
+
+  /* The reference shell set its buttons to 11.5px, which is inside the range
+     the reference brands use (Dierre 11px, Rimadesio 12px) but was only ever
+     legible because the fill was dark bronze. Against the rest of this page's
+     14px controls it read as a caption. 13px keeps the "small label" register
+     while staying above the point where the arrow glyph turns into a smudge. */
+  .door-product-reference-shell .door-product-button {
+    font-size: var(--fs-7);
+    letter-spacing: 0.02em;
+  }
+
+  /* The hero pair was `minmax(0, 660px) minmax(360px, 1fr)` with a 70px gap, so
+     the copy column was whatever was left: 580px at 1440 but only 360px at
+     1180, where the headline broke into four lines. The headline's own size is
+     barely smaller at 1180 (53.5px vs 56px), so the column, not the type, was
+     the variable — proportional columns hold the photo-to-copy ratio steady and
+     the gap scales instead of staying a fixed 70px on a 927px-wide row.
+
+     Measured against the longest product name in the set ("Aurora Walnut Carbon
+     Crystal Door"): 1.15/1 gives 2 lines at 1440 and 3 from 1280 down, versus 3
+     and 4 for the previous fixed 660px column. Steeper ratios (1.2/0.8) push the
+     copy back under 510px and cost a line at 1440. */
+  @media (min-width: 981px) {
+    .door-product-reference-shell .door-product-hero-grid {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: clamp(28px, 4vw, 64px);
+    }
+  }
+
+  /* The overview band is a 410px copy column beside a photo that kept a fixed
+     362px height inside a 509px row, so the photo stopped two-thirds of the way
+     down and left a 147px cream void under it — the band read as unfinished
+     rather than composed. The photo now fills whatever height the copy needs,
+     and the column pair is closer to even so the text is not a strip.
+
+     Scoped to the side-by-side range on purpose: the legacy sheet already
+     stacks this panel to one column at <=980px, and an unscoped two-column
+     override beat that media query (site.css's layers outrank `legacy`),
+     collapsing the photo to the 4px remainder of `minmax(0,1.1fr)`. */
+  @media (min-width: 981px) {
+    .door-product-reference-shell .door-product-overview-panel {
+      grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.1fr);
+      align-items: stretch;
+    }
+
+    .door-product-reference-shell .door-product-overview-media {
+      height: 100%;
+      min-height: 340px;
+    }
+  }
+
+  /* Product photography now ships in two orientations: the landscape hero shot
+     (2048x1152) and portrait collection shots (1330x1773). The legacy stage
+     pinned the frame to a fixed landscape box (aspect-ratio 1.57, or 1.48 in the
+     base sheet) and cropped with object-fit: cover, which cut roughly half the
+     height off every portrait door — the leaf, usually the point of the picture,
+     was the part that went missing. The frame now takes its height from the
+     photograph: `img.html` writes the file's own aspect-ratio inline (ratio:
+     "auto"), and this rule stops the frame from imposing a different one.
+
+     No layout shift: the <img> still carries intrinsic width/height from the
+     pipeline, so the browser reserves the box before the bytes arrive. */
+  .door-product-reference-shell .door-product-main-media {
+    aspect-ratio: auto;
+    height: auto;
+  }
+
+  .door-product-reference-shell .door-product-main-media img {
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+
+  /* The overview band is a photo beside a copy column, and it keeps its fixed
+     height so the two stay level. What it must not do is crop: a portrait shot
+     in a wide box loses its top and bottom. `contain` letterboxes it on the
+     cream panel instead of cutting the door in half. */
+  .door-product-reference-shell .door-product-overview-media img {
+    object-fit: contain;
+    object-position: center;
+  }
+
+  .door-product-reference-shell .door-product-mini-features span {
+    font-size: var(--fs-6);
+    line-height: var(--lh-snug);
+  }
+
+  .door-product-reference-shell .door-product-lede,
+  .door-product-reference-shell .door-product-overview-copy p,
+  .door-product-reference-shell .door-product-richtext p {
+    color: var(--muted);
+    font-size: var(--fs-5);
+    line-height: var(--lh-body);
+  }
+
+  .door-product-reference-shell .door-product-spec-card,
+  .door-product-reference-shell .door-product-finish-card,
+  .door-product-reference-shell .door-product-related-card {
+    border: var(--card-border, 1px solid var(--line));
+    border-radius: var(--card-radius, var(--radius));
+    background: var(--card-bg, var(--paper));
+    box-shadow: var(--card-shadow, none);
+  }
+
+  .door-product-reference-shell .door-product-spec-table > div,
+  .door-product-reference-shell .door-product-related-card {
+    border-color: var(--line);
+    color: var(--ink-2);
+  }
+
+  .door-product-reference-shell .door-product-spec-table span {
+    color: var(--muted);
+  }
+
+  /* ---- Product detail: specifications + finishes are two BANDS --------- */
+  /* They used to be a left/right pair. The arithmetic says the pair cannot
+     hold: nine spec rows at a readable size are ~573px of text whatever the
+     styling, and six finish chips in a 724px column are ~275px. The 298px gap
+     was being absorbed by stretching the "Custom Finish" tile to 242px tall
+     and leaving 115px of dead space at the bottom of the right column — the
+     two failures the owner read as "排得很难看". No gap/padding tuning closes
+     it. Stacking them lets each band size to its own content, so the mismatch
+     stops existing instead of getting smaller.
+
+     Layout language borrowed from three sources, each doing one thing:
+     - CMO Paris: sample grids repeat an identical tile shape, with the name a
+       full type step below the section heading — repetition is the comparison.
+     - Vitsoe: specs are an unframed definition list; whitespace and an
+       uppercase micro-label make the hierarchy, not a table rule.
+     - Kvadrat: the group heading yields to the samples it labels. */
+
+  .door-product-reference-shell .door-product-bottom-grid {
+    /* The two cards drew a 1px frame from the --card-* bridge; the frame is
+       what made a spec list read as a spreadsheet. Zeroing the bridge tokens
+       here strips it from both cards at once, by inheritance. */
+    --card-border: 0;
+    --card-bg: transparent;
+    --card-radius: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--rhythm-tight);
+    align-items: start;
+    padding-block: var(--rhythm-tight) 0;
+  }
+
+  .door-product-reference-shell
+    .door-product-bottom-grid
+    :is(.door-product-spec-card, .door-product-finish-card) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* One type step below the section h2 that introduces the band. At --fs-2
+     these labels were the loudest text in the block while carrying the least
+     information. */
+  .door-product-reference-shell .door-product-bottom-grid h2 {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: var(--fs-3);
+    font-weight: 700;
+    line-height: var(--lh-tight);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  /* Nine rows of prose become a 3x3 matrix: 573px -> ~186px, same content.
+     --space-6 (32px) rather than --space-8 keeps the widest value
+     ("Premium Hinges, Lock, Hinge Retainer (Optional)", ~376px at 16px) on a
+     single line inside a ~420px cell at 1440. */
+  .door-product-reference-shell .door-product-spec-table {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--space-6);
+    row-gap: var(--space-6);
+    margin-top: var(--space-6);
+    border: 0;
+  }
+
+  .door-product-reference-shell .door-product-spec-table > div {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .door-product-reference-shell .door-product-spec-table span {
+    display: block;
+    color: var(--muted);
+    font-size: var(--fs-7);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  .door-product-reference-shell .door-product-spec-table strong {
+    display: block;
+    margin-top: 6px;
+    color: var(--ink-2);
+    font-size: var(--fs-5);
+    font-weight: 500;
+    line-height: 1.45;
+    text-align: left;
+    text-wrap: pretty;
+  }
+
+  /* The one sentence that says five standard finishes exist at all was set at
+     11.5px — smaller than the spec values it introduces. */
+  .door-product-reference-shell .door-product-finish-card > p {
+    margin: var(--space-2) 0 0;
+    max-width: 46ch;
+    color: var(--muted);
+    font-size: var(--fs-5);
+    line-height: var(--lh-body);
+  }
+
+  .door-product-reference-shell .door-product-finish-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-7);
+    align-items: start;
+  }
+
+  .door-product-reference-shell .door-product-finish-grid > article {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    text-align: left;
+  }
+
+  /* Khaki White sits at ~1.2:1 against the page: without a hairline the sample
+     has no edge at all. The ring is decoration, not information. */
+  .door-product-reference-shell .door-product-finish-swatch {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    border: 0;
+    border-radius: var(--radius-card);
+    box-shadow: inset 0 0 0 1px rgba(27, 32, 36, 0.18);
+  }
+
+  /* Was --fs-3 (28px): the finish names ran at 70% of the section heading and
+     louder than the spec values. Two line-heights are reserved so a one-word
+     and a two-word name share one baseline. */
+  .door-product-reference-shell .door-product-finish-grid h3 {
+    margin: 0;
+    min-height: calc(2 * 1.35 * var(--fs-7));
+    color: var(--ink-2);
+    font-family: var(--font-body);
+    font-size: var(--fs-7);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0;
+    text-wrap: pretty;
+  }
+
+  /* Was a 46px conic-gradient dot stretched to 242px tall, beside five solid
+     chips: the sixth cell read as an image that never loaded. Same tile, same
+     size, dashed edge — "a colour is added here", in the language the site
+     already uses for additions. */
+  .door-product-reference-shell .door-product-custom-finish {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    text-decoration: none;
+    align-self: start;
+  }
+
+  .door-product-reference-shell .door-product-custom-finish > span {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    border: 1px dashed rgba(138, 98, 52, 0.85);
+    border-radius: var(--radius-card);
+    background: var(--soft);
+    color: var(--accent-ink);
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .door-product-reference-shell .door-product-custom-finish > span::before {
+    content: "+";
+  }
+
+  .door-product-reference-shell .door-product-custom-finish strong {
+    min-height: calc(2 * 1.35 * var(--fs-7));
+    color: var(--accent-ink);
+    font-family: var(--font-body);
+    font-size: var(--fs-7);
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+  }
+
+  .door-product-reference-shell .door-product-custom-finish small {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  .door-product-reference-shell .door-product-custom-finish:hover > span {
+    border-color: var(--accent-ink);
+    background: var(--soft-2);
+  }
+
+  .door-product-reference-shell .door-product-custom-finish:focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 3px;
+    border-radius: var(--radius-sm);
+  }
+
+  @media (max-width: 1180px) {
+    .door-product-reference-shell .door-product-spec-table {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* The finish row does NOT follow the spec matrix down to two columns: six
+     samples are one horizontal comparison, and splitting them 3x2 severs it.
+     At 768 a chip is still 104px wide against an 88px longest name. */
+  @media (max-width: 720px) {
+    .door-product-reference-shell .door-product-bottom-grid {
+      row-gap: var(--space-8);
+      padding-block: var(--space-8) 0;
+    }
+
+    .door-product-reference-shell .door-product-spec-table {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0;
+    }
+
+    /* Rules BETWEEN rows only, never around them — the distinction between a
+       list and a spreadsheet. */
+    .door-product-reference-shell .door-product-spec-table > div {
+      padding-block: var(--space-3);
+      border-top: 1px solid var(--line);
+    }
+
+    .door-product-reference-shell .door-product-spec-table > div:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    /* A phone gets the label above the value: side by side, the label was down
+       to 73px and "Opening Direction" had already hit the limit. */
+    .door-product-reference-shell .door-product-spec-table span {
+      font-size: var(--fs-7);
+    }
+
+    .door-product-reference-shell .door-product-spec-table strong {
+      font-size: 0.9375rem;
+      line-height: 1.4;
+    }
+
+    .door-product-reference-shell .door-product-finish-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+
+  /* ---- 404 ------------------------------------------------------------ */
+  .not-found {
+    display: grid;
+    place-content: center;
+    gap: var(--space-4);
+    min-height: 62vh;
+    padding-block: var(--space-9);
+    text-align: center;
+  }
+
+  .not-found-code {
+    margin: 0;
+    color: var(--accent);
+    font-size: clamp(4rem, 14vw, 8rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .not-found-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   6. Motion — restrained by design. Everything here is opt-in and disabled
+   wholesale by the reduced-motion block above.
+   ------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: no-preference) {
+  @layer components {
+    /* The stagger is keyed to copy elements by name, not by :nth-child. The
+       hero copy also contains a <script type="application/ld+json"> node for
+       structured data; counting children made that script consume slot 2, so
+       the h1 started at 120ms and the button row — child 5 — started at 0ms
+       and led the sequence. Naming the roles keeps the intended reading order
+       no matter what else ends up in the copy block. */
+    .json-module.is-hero .json-module-copy > :is(.breadcrumbs, .json-kicker, .json-eyebrow) {
+      animation: door-rise var(--dur) var(--ease) both;
+    }
+    .json-module.is-hero .json-module-copy > .json-title {
+      animation: door-rise var(--dur) var(--ease) 60ms both;
+    }
+    .json-module.is-hero .json-module-copy > :is(.json-subtitle, .json-body) {
+      animation: door-rise var(--dur) var(--ease) 120ms both;
+    }
+    .json-module.is-hero .json-module-copy > :is(.json-bullets, .json-button-row, .json-download-row) {
+      animation: door-rise var(--dur) var(--ease) 180ms both;
+    }
+
+    @keyframes door-rise {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+
+  @layer components {
+    /* ---- Scroll reveal ---------------------------------------------------
+       Hidden state exists ONLY under html.has-reveal, a class assets/js/motion.js
+       adds itself right before it starts observing. That is the whole safety
+       story: no script, no class, no hidden content — the page renders exactly
+       as it did before this feature existed. The same class gates the [data-reveal]
+       attribute the script sets per element, so a script that dies mid-run cannot
+       leave a section permanently invisible either.
+
+       The animation runs on opacity and the independent `translate` property,
+       never on `transform`. transform is already spoken for: it is the hover
+       lift on the same cards and the tilt on the product cards. Using translate
+       here means a card can be rising into view and lifting under the pointer in
+       the same frame without either effect clobbering the other. */
+    .has-reveal [data-reveal] {
+      opacity: 0;
+      translate: 0 16px;
+    }
+
+    .has-reveal [data-reveal].is-revealed {
+      opacity: 1;
+      translate: 0 0;
+      /* delay comes from --reveal-delay, written per element by the script as a
+         small multiple of sibling index — a stagger, capped, so a long grid does
+         not take half a second to finish arriving. */
+      transition:
+        opacity var(--dur-reveal) var(--ease-out-expo) var(--reveal-delay, 0ms),
+        translate var(--dur-reveal) var(--ease-out-expo) var(--reveal-delay, 0ms);
+    }
+
+    /* ---- 3D tilt on product cards ---------------------------------------
+       The pointer position is written to --tilt-rx/--tilt-ry by motion.js inside
+       one rAF; CSS only consumes them. That split is what keeps this cheap: no
+       style is read back in the handler, no rect is measured per move, and the
+       browser sees a custom-property update plus a transform — never a layout.
+
+       Scoped to [data-tilt="on"], which the script adds on pointerenter and
+       removes on pointerleave, so a touch device never gets a perspective matrix
+       it cannot drive. */
+    .has-tilt [data-tilt="on"] {
+      transform: perspective(1000px) translateY(-6px) rotateX(var(--tilt-rx, 0deg))
+        rotateY(var(--tilt-ry, 0deg));
+      /* Fast in, slow out: following the pointer must feel immediate, settling
+         back must not snap. */
+      transition: transform 120ms linear;
+    }
+
+    .has-tilt [data-tilt="on"]:not(:hover) {
+      transition: transform var(--dur-move) var(--ease-out-expo);
+    }
+  }
+}
+
+/* A browser with no compositor-backed translate support (very old Safari) would
+   drop the reveal entirely — the element would stay visible, which is the safe
+   failure. Nothing to declare: opacity is universal and the fallback state is
+   "shown", not "hidden". */

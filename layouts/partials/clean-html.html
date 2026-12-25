@@ -1,0 +1,69 @@
+{{- /*
+  Remove internal notes and placeholder blocks from rendered HTML.
+
+  Product records imported from the scaffold carry body copy that is literally
+  an instruction to a human editor:
+
+    ## Status
+    - owner: brand-team (unassigned)
+    - verified: NO
+
+    ## What is missing
+    - Hero image (1200x900 minimum)
+
+  AGENTS.md forbids publishing that. Rendering it is worse than rendering
+  nothing, because a visitor reads "What is missing" as a list of things wrong
+  with the product.
+
+  Three rules, applied in this order:
+
+  1. A block whose text carries an internal marker (see internal-markers.html)
+     is dropped.
+  2. A heading whose plain text is one of the known scaffold headings (Status,
+     What is missing, Audit trail) is dropped TOGETHER WITH everything under it,
+     up to the next heading. Dropping only the heading would leave an orphaned
+     bullet list that no marker matches — "Hero image (1200x900 minimum)" reads
+     like a product specification once its heading is gone.
+  3. Blocks that survive are byte-identical to what the author wrote. Nothing
+     is rewritten and no replacement copy is invented. A document made entirely
+     of internal notes collapses to "" so the caller omits the container.
+
+  Callers MUST pipe the result through safeHTML. A partial returns a plain
+  string, and Go templates escape plain strings — without it the surviving
+  markup reaches the browser as visible "&lt;p&gt;" text, which is how this bug
+  first appeared on the product and case-study pages.
+
+  Params:
+    html  rendered HTML string
+*/ -}}
+{{- $html := .html | default "" -}}
+{{- $out := "" -}}
+{{- if $html -}}
+  {{- $markers := partial "internal-markers.html" . -}}
+  {{- $scaffoldHeadings := slice "status" "what is missing" "audit trail" -}}
+  {{- $kept := slice -}}
+  {{- $dropping := false -}}
+  {{- range (findRE `(?s)<(?:p|li|h[1-6]|blockquote|div|figure|section|table|ul|ol)\b[^>]*>.*?</(?:p|li|h[1-6]|blockquote|div|figure|section|table|ul|ol)>` $html) -}}
+    {{- $block := . -}}
+    {{- $probe := lower $block -}}
+    {{- $isHeading := findRE `(?i)^<h[1-6]` $block -}}
+    {{- $headingText := "" -}}
+    {{- if $isHeading -}}
+      {{- $headingText = $probe | replaceRE `(?s)<[^>]+>` "" | strings.TrimSpace -}}
+    {{- end -}}
+    {{- $isInternal := false -}}
+    {{- range $markers -}}
+      {{- if in $probe . }}{{ $isInternal = true }}{{ end -}}
+    {{- end -}}
+    {{- if $isHeading -}}
+      {{- /* A heading always resets the drop state: it either starts a scaffold
+             section or ends one. */ -}}
+      {{- $dropping = in $scaffoldHeadings $headingText -}}
+      {{- if $dropping }}{{ $isInternal = true }}{{ end -}}
+    {{- end -}}
+    {{- if $dropping }}{{ $isInternal = true }}{{ end -}}
+    {{- if not $isInternal }}{{ $kept = $kept | append $block }}{{ end -}}
+  {{- end -}}
+  {{- $out = delimit $kept "" -}}
+{{- end -}}
+{{- return $out -}}

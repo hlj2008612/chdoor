@@ -1,0 +1,108 @@
+{{- /*
+  The raw path of the photograph a page paints behind its opening band, or "" if
+  the page has no banner hero at all.
+
+  WHY THIS EXISTS
+  The hero photograph is painted as a CSS background (see the `.has-bg-image`
+  rule in assets/css/site.css), so the browser cannot discover it until it has
+  parsed the stylesheet — one full round trip after the HTML, on the one image
+  that decides Largest Contentful Paint. The fix is a `<link rel=preload>` in the
+  head, and that link has to name the same file the band will paint.
+
+  WHERE THE PATH COMES FROM
+  The same three inputs page-modules.html uses, in the same order:
+
+    1. the CMS image-manager override (data/visuals_home.json `heroImage`,
+       data/visuals_pages.json `<page>Hero`) — an editor replacing a banner;
+    2. otherwise the section's own authored `--section-image` in
+       data/page_modules.yaml;
+    3. and for the two hand-written pages (/applications/, /articles/) the
+       default page-hero.html falls back to.
+
+  This partial returns the RAW path. The caller runs it through asset-url.html
+  with the width the band uses, so the preloaded URL is byte-identical to the
+  one the band requests, hashed filename included. If the two ever disagree the
+  cost is one wasted preload, not a broken page — but keep them in step.
+*/ -}}
+{{- $page := . -}}
+{{- $path := "" -}}
+{{- $visHome := hugo.Data.visuals_home | default dict -}}
+{{- $visPages := hugo.Data.visuals_pages | default dict -}}
+{{- /* The photograph every banner hero falls back to when nothing is authored. */ -}}
+{{- $default := "/images/euro4/hero-room.jpg" -}}
+
+{{- /* Which data/page_modules.yaml entry draws this page's band. The two
+       hand-written pages are not in the data file at all. */ -}}
+{{- $pageTypeByPath := dict
+      "/" "home"
+      "/about/" "about"
+      "/contact/" "contact"
+      "/products/" "product-list"
+      "/case-studies/" "case-list"
+      "/support/" "support" -}}
+{{- $overrideKeyByType := dict
+      "about" "aboutHero"
+      "contact" "contactHero"
+      "product-list" "productsHero"
+      "case-list" "caseStudiesHero"
+      "support" "supportHero" -}}
+{{- $handWritten := dict
+      "/applications/" "/images/euro4/scene-04.jpg"
+      "/articles/" "/images/euro5/walnut-arched-room.jpg" -}}
+
+{{- $pageType := index $pageTypeByPath $page.RelPermalink | default "" -}}
+{{- if $pageType -}}
+  {{- /* 1. CMS override. */ -}}
+  {{- if eq $pageType "home" -}}
+    {{- $path = $visHome.heroImage | default "" -}}
+  {{- else -}}
+    {{- with index $overrideKeyByType $pageType -}}
+      {{- $path = index $visPages . | default "" -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- /* 2. The authored background of the page's first hero section. Parsed by
+         splitting rather than by regex: the value is always
+         `--section-image: url('<path>')` with an optional quote, and a regexp
+         here would have to survive both the quoting styles in the data file. */ -}}
+  {{- if not $path -}}
+    {{- $sections := (index (hugo.Data.page_modules.pages | default dict) $pageType "sections") | default (slice) -}}
+    {{- range $sections -}}
+      {{- if and (not $path) (in (lower ((index . "type") | default "")) "hero") -}}
+        {{- with index . "cssVars" -}}
+          {{- $css := . -}}
+          {{- if in $css "--section-image:" -}}
+            {{- $rest := index (split $css "--section-image:") 1 -}}
+            {{- $rest = strings.TrimSpace $rest -}}
+            {{- if hasPrefix $rest "url(" -}}
+              {{- $rest = strings.TrimPrefix "url(" $rest -}}
+              {{- $rest = index (split $rest ")") 0 -}}
+              {{- $rest = trim $rest " '\"" -}}
+              {{- $path = $rest -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if index $handWritten $page.RelPermalink -}}
+  {{- /* 3. page-hero.html defaults: both pages pass no `image`, so the band
+         paints page-hero.html's own default. /articles/ additionally honours an
+         editor override that only articles-editorial.html would otherwise read.
+         The map above names the photograph each hand-written band paints, so the
+         preload warms the same URL the band requests. */ -}}
+  {{- if eq $page.RelPermalink "/articles/" -}}
+    {{- $path = $visPages.articlesHero | default "" -}}
+  {{- end -}}
+  {{- if not $path -}}{{- $path = index $handWritten $page.RelPermalink -}}{{- end -}}
+  {{- if not $path -}}{{- $path = $default -}}{{- end -}}
+{{- end -}}
+
+{{- /* A path with a quote, parenthesis or stray whitespace in it would break the
+       `url('…')` the caller emits, so anything suspicious is dropped rather than
+       guessed at. */ -}}
+{{- if or (in $path "(") (in $path ")") (in $path "'") (in $path "\"") (in $path " ") (in $path "\t") -}}
+  {{- $path = "" -}}
+{{- end -}}
+
+{{- return $path -}}

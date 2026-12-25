@@ -1,0 +1,28 @@
+{{- /*
+  Sitemap with the same indexability test the pages themselves use.
+
+  Hugo's built-in sitemap lists every page it built, including the ones whose
+  <meta name="robots"> says noindex. /articles/ and /case-studies/ have no
+  approved records yet, so they render as an empty shell; listing them in the
+  sitemap asks a crawler to index a page that tells it not to, and it competes
+  with the sections that do have content.
+
+  The test below mirrors layouts/_default/baseof.html: front matter `robots`,
+  then data/seo.yaml, then the default. Keep the two in step — a page that says
+  noindex in its <head> must not appear here either.
+*/ -}}
+{{- $seo := hugo.Data.seo -}}
+{{ printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  {{- range .Pages }}
+    {{- $robots := .Params.robots | default $seo.robots | default "index,follow" -}}
+    {{- if not (in (lower $robots) "noindex") }}
+  <url>
+    <loc>{{ .Permalink }}</loc>
+    {{- if not .Lastmod.IsZero }}
+    <lastmod>{{ safeHTML (.Lastmod.Format "2006-01-02T15:04:05-07:00") }}</lastmod>
+    {{- end }}
+  </url>
+    {{- end }}
+  {{- end }}
+</urlset>

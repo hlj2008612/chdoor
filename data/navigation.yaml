@@ -1,0 +1,62 @@
+# Case Studies and Articles were listed here while both sections had zero
+# approved entries: the visitor followed the link and landed on a page that was
+# a header, a call to action, and nothing between them. Both are now
+# `robots: noindex` shells, so they are unlisted too — a link in the primary
+# navigation is a promise that there is something there. Put each one back when
+# its first entry is approved (and drop the noindex at the same time;
+# scripts/check-site.mjs rule 24 enforces the pair).
+#
+# `children` is rendered as a dropdown under its parent on desktop and as an
+# indented run of rows inside the drawer. It used to be a dead `hasChildren:
+# true` flag that nothing read — the bar offered no way to reach a category
+# without first opening /products/. The market report §8 asks for two entry
+# paths (find by product, find by style), so the dropdown lists the two
+# families and their categories; every URL is the same
+# /products/?category=<slug>#product-grid the filter bar writes.
+#
+# The dropdown is not built from data/product_categories.yaml at render time
+# because a category with no published product must not appear in the bar at
+# all, and the bar is rendered before the product list is. Keep the entries
+# below in sync with the categories that actually carry a product; a link to an
+# empty filter is the same broken promise as a link to an empty section.
+main:
+  - label: Home
+    url: /
+  - label: Products
+    url: /products/
+    children:
+      # A child without `url` is a group label, not a link: it names the family
+      # the run below belongs to without adding a second URL for the same
+      # filter. Families come from data/product_categories.yaml; the Barn Doors
+      # family is left out here on purpose until its first product is approved,
+      # because a dropdown entry that opens an empty grid is the broken promise
+      # described above.
+      - label: Interior Doors
+      - label: Flush & Minimal
+        url: /products/?category=modern-minimalist-doors#product-grid
+      - label: Wood & Veneer
+        url: /products/?category=wooden-texture-doors#product-grid
+      - label: Hotel & Project
+        url: /products/?category=hotel-project-doors#product-grid
+      - label: Office & Acoustic
+        url: /products/?category=office-doors#product-grid
+      - label: Bespoke
+        url: /products/?category=custom-doors#product-grid
+  - label: Applications
+    url: /applications/
+  - label: About
+    url: /about/
+    children:
+      - label: Who We Are
+        url: /about/#brand-introduction
+      - label: What We Do
+        url: /about/#core-advantages
+      - label: Where We Ship
+        url: /about/#global-market
+  - label: Support
+    url: /support/
+  - label: Contact
+    url: /contact/
+quote:
+  label: Request a Quote
+  url: /contact/

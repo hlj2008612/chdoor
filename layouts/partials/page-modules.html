@@ -1,0 +1,1514 @@
+{{- $pageType := .pageType -}}
+{{- $data := hugo.Data.page_modules | default dict -}}
+{{- $pages := $data.pages | default dict -}}
+{{- $page := index $pages $pageType | default dict -}}
+{{- /* Sections render in `order`, not in file order. Every page in
+       data/page_modules.yaml already numbers its sections 1..n contiguously,
+       so this sort is a no-op for all of them — but it lets one page be
+       re-sequenced by editing eleven integers instead of moving 900-line YAML
+       blocks. An entry without `order` keeps its position by falling back to
+       0, which only matters for a section added by hand mid-file. */ -}}
+{{- $sections := $page.sections | default (slice) -}}
+{{- $sections = sort $sections "order" "asc" -}}
+{{- $itemOverrides := .itemOverrides | default dict -}}
+{{- /* Every call-to-action in the data was authored as `/contact/`, so on
+       /contact/ itself six buttons pointed at the page the visitor was already
+       reading. A page that renders its own inquiry form can honour those
+       buttons as an in-page jump to that form; a page without one has to drop
+       them. Find this page's form section once, here, so both the hero and the
+       generic button row can resolve against it. */ -}}
+{{- $formAnchor := "" -}}
+{{- range $sections -}}
+  {{- if not $formAnchor -}}
+    {{- $candidate := . -}}
+    {{- with index $candidate "form" -}}
+      {{- if gt (len (.fields | default (slice))) 0 -}}
+        {{- $formAnchor = index $candidate "id" | default "" -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $currentPath := "" -}}
+{{- $pageRef := .Page -}}
+{{- with .Page -}}{{- $currentPath = .RelPermalink -}}{{- end -}}
+
+{{/* ---- 后台图片覆盖层：编辑在 Sveltia「图片管理」里填的图优先，留空则沿用原图 ---- */}}
+{{- $visHome := hugo.Data.visuals_home | default dict -}}
+{{- $visPages := hugo.Data.visuals_pages | default dict -}}
+{{- $heroOverride := "" -}}
+{{- $heroAltOverride := "" -}}
+{{- if eq $pageType "home" -}}
+  {{- $heroOverride = $visHome.heroImage | default "" -}}
+  {{- $heroAltOverride = $visHome.heroAlt | default "" -}}
+{{- else -}}
+  {{- if eq $pageType "product-list" -}}{{- $heroOverride = $visPages.productsHero | default "" -}}{{- end -}}
+  {{- if eq $pageType "case-list" -}}{{- $heroOverride = $visPages.caseStudiesHero | default "" -}}{{- end -}}
+  {{- if eq $pageType "about" -}}{{- $heroOverride = $visPages.aboutHero | default "" -}}{{- end -}}
+  {{- if eq $pageType "contact" -}}{{- $heroOverride = $visPages.contactHero | default "" -}}{{- end -}}
+  {{- if eq $pageType "article-list" -}}{{- $heroOverride = $visPages.articlesHero | default "" -}}{{- end -}}
+  {{- if eq $pageType "support" -}}{{- $heroOverride = $visPages.supportHero | default "" -}}{{- end -}}
+{{- end -}}
+{{- $categoryOverrides := slice ($visHome.category1 | default "") ($visHome.category2 | default "") ($visHome.category3 | default "") ($visHome.category4 | default "") ($visHome.category5 | default "") ($visHome.category6 | default "") -}}
+{{/* ---- 页面文字覆盖层：页面 front matter 的 hero 参数优先（后台「页面内容」集合可改） ---- */}}
+{{- $PageCtx := .Page | default dict -}}
+{{- $heroEyebrowOverride := "" -}}
+{{- $heroTitleOverride := "" -}}
+{{- $heroSubtitleOverride := "" -}}
+{{- $heroBodyOverride := "" -}}
+{{- $heroButtonsOverride := slice -}}
+{{- if $PageCtx.Params -}}
+  {{- $heroEyebrowOverride = $PageCtx.Params.heroEyebrow | default "" -}}
+  {{- $heroTitleOverride = $PageCtx.Params.heroTitle | default "" -}}
+  {{- $heroSubtitleOverride = $PageCtx.Params.heroSubtitle | default "" -}}
+  {{- $heroBodyOverride = $PageCtx.Params.heroBody | default "" -}}
+  {{- with $PageCtx.Params.heroButtons -}}{{- $heroButtonsOverride = . -}}{{- end -}}
+{{- end -}}
+{{/* ---- 页内编辑标识：每个可换图位带 data-edit-key / data-edit-file ---- */}}
+{{- $heroEditKey := "" -}}
+{{- $heroEditFile := "" -}}
+{{- if eq $pageType "home" -}}
+  {{- $heroEditKey = "heroImage" -}}{{- $heroEditFile = "data/visuals_home.json" -}}
+{{- else -}}
+  {{- $heroEditFile = "data/visuals_pages.json" -}}
+  {{- if eq $pageType "product-list" -}}{{- $heroEditKey = "productsHero" -}}{{- end -}}
+  {{- if eq $pageType "case-list" -}}{{- $heroEditKey = "caseStudiesHero" -}}{{- end -}}
+  {{- if eq $pageType "about" -}}{{- $heroEditKey = "aboutHero" -}}{{- end -}}
+  {{- if eq $pageType "contact" -}}{{- $heroEditKey = "contactHero" -}}{{- end -}}
+  {{- if eq $pageType "article-list" -}}{{- $heroEditKey = "articlesHero" -}}{{- end -}}
+  {{- if eq $pageType "support" -}}{{- $heroEditKey = "supportHero" -}}{{- end -}}
+{{- end -}}
+  {{- /* Remembers the previous band's flat background so the next one can tell
+         whether it continues the same field (see is-continued below). */ -}}
+  {{- $prevBg := "" -}}
+  {{- range $section := $sections -}}
+  {{- $sectionId := $section.id | default "" -}}
+  {{- $sectionItems := $section.items | default (slice) -}}
+  {{- /* A caller that passes an override for this section owns its items —
+         including the case where the override is EMPTY. `with` treats an empty
+         slice as absent, so the old `with`/`len` pair silently fell back to the
+         raw data items whenever every page had been filtered out; that is how
+         two fabricated article cards (UI 示例内容 dates and excerpts) kept
+         showing on /articles/ after the real article was filtered away.
+         `isset` distinguishes "no override supplied" from "override supplied
+         and empty", and the empty case now reaches the empty-module guard
+         below, which drops the section. */ -}}
+  {{- if isset $itemOverrides $sectionId -}}
+    {{- $sectionItems = index $itemOverrides $sectionId | default (slice) -}}
+  {{- end -}}
+  {{- /* Drop items that carry nothing a visitor can read. The design export
+         wrote `title: Item 1` … `title: Item 5` for every list slot it did not
+         fill, so /contact/ and /support/ printed five cards reading "Item 1",
+         "Item 2" … while the real text sat in a sibling `question` field that
+         the card layout never looked at. An item is kept when it has a real
+         title, real body copy, an image, or a question to fall back to. */ -}}
+  {{- $keptItems := slice -}}
+  {{- range $sectionItems -}}
+    {{- $it := . -}}
+    {{- $itTitle := "" -}}
+    {{- if reflect.IsMap $it -}}{{- $itTitle = index $it "title" | default "" -}}{{- end -}}
+    {{- $itTitleIsSlot := findRE `^(?i)\s*item\s*\d+\s*$` (printf "%v" $itTitle) -}}
+    {{- $itQuestion := "" -}}
+    {{- if reflect.IsMap $it -}}{{- $itQuestion = index $it "question" | default "" -}}{{- end -}}
+    {{- $itBody := "" -}}
+    {{- if reflect.IsMap $it -}}
+      {{- $itBody = index $it "body" | default (index $it "description" | default (index $it "answer" | default "")) -}}
+      {{- /* A body that is only an unverified claim leaves the card with nothing
+             to say, so treat it as absent here. /about/'s CORE ADVANTAGES cards
+             are the case in point: data/page_modules.yaml:3110 disowns the
+             factory and export story as 示例信息, and every one of those
+             sentences lives in a card description. */ -}}
+      {{- if not (partial "claim.html" (dict "text" $itBody)) -}}{{- $itBody = "" -}}{{- end -}}
+    {{- end -}}
+    {{- $itImage := "" -}}
+    {{- if reflect.IsMap $it -}}{{- $itImage = index $it "displayImage" | default (index $it "image") | default "" -}}{{- end -}}
+    {{- $realTitle := and $itTitle (not $itTitleIsSlot) -}}
+    {{- /* An item whose label is an unverified claim is dropped WHOLE, not
+           rendered with the title removed. The homepage Key Advantages strip
+           lists "Anti-slip", which data/page_modules.yaml:445 says was copied
+           from a reference page for a FLOOR product category — a door does not
+           have an anti-slip surface. The environmental-protection strip and the
+           /products/ material cards are the same case: "Waterproof Surface",
+           "Scratch Resistance", "Non-Toxic and Safe" and "Low Carbon" are all
+           measurable properties that :1134 and :1938 say need a test report.
+           Keeping the card and dropping its heading would leave an icon over an
+           empty box, which is worse than not claiming it. */ -}}
+    {{- if and $realTitle (not (partial "claim.html" (dict "text" $itTitle))) -}}
+      {{- $realTitle = false -}}
+      {{- $keptItems = $keptItems -}}
+      {{- continue -}}
+    {{- end -}}
+    {{- if or $realTitle $itQuestion $itBody $itImage -}}
+      {{- $keptItems = $keptItems | append $it -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $sectionItems = $keptItems -}}
+  {{- $type := $section.type | default "custom" -}}
+  {{- /* A section whose every item carries the same title and the same link is
+         a repeated template stub, not content. /'s news band published three
+         identical cards reading "Carbon Crystal Door Design Update" dated
+         January 8, 2025, all pointing at /articles/ — data/page_modules.yaml
+         flags them as 新闻标题与日期为参考图占位内容. Detecting the repetition
+         rather than the phrase means real news replaces the section by simply
+         having distinct titles; nothing has to be edited here. */ -}}
+  {{- if gt (len $sectionItems) 1 -}}
+    {{- $titles := slice -}}
+    {{- $urls := slice -}}
+    {{- range $sectionItems -}}
+      {{- if reflect.IsMap . -}}
+        {{- $titles = $titles | append (lower (printf "%v" (index . "title" | default ""))) -}}
+        {{- $urls = $urls | append (printf "%v" (index . "url" | default "")) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and (eq (len (uniq $titles)) 1) (eq (len (uniq $urls)) 1) -}}
+      {{- continue -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* The section body sometimes IS a contact detail — /contact/'s location
+         band carries the street address in `body`, and the design export put
+         the same placeholder there that it put in the contact cards. Routing
+         every body through clean-contact.html means a real address renders
+         unchanged while a fabricated one is dropped, without each section type
+         needing its own rule. */ -}}
+  {{- $sectionBody := partial "clean-contact.html" $section.body -}}
+  {{- /* A download card is a promise: a title, a file size, and a button. The
+         design export wrote five of them for /support/ (Product Catalog 25.6 MB,
+         Technical Datasheet 1.8 MB, …) and shipped no file — `url` is empty and
+         static/ holds no PDF at all. The cards rendered as bare titles with
+         nothing to click, which reads as a broken site rather than a missing
+         document. Only cards with a real destination survive; with none left,
+         the section drops and the page stops advertising documents it does not
+         have. */ -}}
+  {{- if eq $type "download-cards" -}}
+    {{- $downloads := slice -}}
+    {{- range $sectionItems -}}
+      {{- $u := "" -}}
+      {{- if reflect.IsMap . -}}{{- $u = index . "url" | default "" -}}{{- end -}}
+      {{- if $u -}}{{- $downloads = $downloads | append . -}}{{- end -}}
+    {{- end -}}
+    {{- $sectionItems = $downloads -}}
+    {{- if eq (len $sectionItems) 0 -}}{{- continue -}}{{- end -}}
+  {{- end -}}
+  {{- /* /support/ has a "Search support topics" band whose only control is a
+         button labelled "Search" that navigates to /contact/. There is no
+         search: no pagefind index is built (public/_pagefind does not exist)
+         and no search script ships. A search box that opens the contact page is
+         a broken promise, so the band is dropped until a real index exists. */ -}}
+  {{- if eq $type "support-search" -}}{{- continue -}}{{- end -}}
+  {{- /* Support entry cards are links into this page's own sections, and a link
+         to a section that did not render is a dead click. /support/ advertised
+         "Downloads", "Installation Guide" and "Warranty Policy" pointing at
+         #support-downloads; once the download band was dropped (no files
+         existed) those three cards still pointed at nothing. Rather than
+         hardcoding which entries are dead, pre-compute the sections that will
+         be dropped and skip entries pointing at them. The pre-pass is needed
+         because the entry cards come BEFORE the band they link to, so the
+         targets have not rendered yet when this runs. */ -}}
+  {{- if eq $type "support-entry-cards" -}}
+    {{- $dropped := slice -}}
+    {{- range $sections -}}
+      {{- $sType := index . "type" | default "" -}}
+      {{- $sId := index . "id" | default "" -}}
+      {{- if eq $sType "download-cards" -}}
+        {{- $hasFile := false -}}
+        {{- range (index . "items" | default (slice)) -}}
+          {{- if reflect.IsMap . -}}{{- if index . "url" -}}{{- $hasFile = true -}}{{- end -}}{{- end -}}
+        {{- end -}}
+        {{- if not $hasFile -}}{{- $dropped = $dropped | append $sId -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $entries := slice -}}
+    {{- range $sectionItems -}}
+      {{- $u := "" -}}
+      {{- if reflect.IsMap . -}}{{- $u = index . "url" | default "" -}}{{- end -}}
+      {{- $frag := "" -}}
+      {{- if in $u "#" -}}{{- $frag = index (split $u "#") 1 -}}{{- end -}}
+      {{- if or (not $frag) (not (in $dropped $frag)) -}}{{- $entries = $entries | append . -}}{{- end -}}
+    {{- end -}}
+    {{- $sectionItems = $entries -}}
+  {{- end -}}
+  {{- /* The location band's body IS the street address, and the design export
+         put the same placeholder there that it put in the contact cards. Once
+         the address is filtered out, what remains is a heading ("Our
+         Location"), a stock photo whose alt text calls itself "Carbon Crystal
+         Door headquarters and factory map", and a "GET DIRECTIONS" button that
+         has nowhere to go. That is three separate lies stacked into one band,
+         and the visitor's takeaway is an address the site never actually gives
+         them. A location section with no address is not a location section, so
+         the whole module is dropped. It returns by itself as soon as a real
+         address passes `data/unverified_claims.yaml` `contacts:`. */ -}}
+  {{- $isLocationMap := eq $type "location-map" -}}
+  {{- if and $isLocationMap (not $sectionBody) -}}{{- continue -}}{{- end -}}
+  {{- /* Contact detail cards are only worth rendering when the detail survives
+         filtering. Each card's payload is the `content` field, and the design
+         export filled all five with placeholder values (a made-up address,
+         email, phone, WhatsApp number and opening hours) — see
+         data/unverified_claims.yaml `contacts:`. A card left holding nothing
+         but its own label ("Email", with no address under it) is noise, and a
+         grid of five such cards is worse. */ -}}
+  {{- $isContactCards := eq $type "contact-info-cards" -}}
+  {{- if $isContactCards -}}
+    {{- $contactItems := slice -}}
+    {{- $contactEmail := (hugo.Data.site.contact | default dict).inquiryEmail | default "" -}}
+    {{- range $sectionItems -}}
+      {{- $item := . -}}
+      {{- /* The contact card's Email row follows the owner-designated address in
+             data/site.yaml. Other placeholder rows stay behind clean-contact.html. */ -}}
+      {{- if and $contactEmail (reflect.IsMap $item) (eq (lower (index $item "title" | default "")) "email") -}}
+        {{- $item = merge $item (dict "content" $contactEmail) -}}
+      {{- end -}}
+      {{- $c := "" -}}
+      {{- if reflect.IsMap $item -}}{{- $c = index $item "content" | default "" -}}{{- end -}}
+      {{- if partial "clean-contact.html" $c -}}{{- $contactItems = $contactItems | append $item -}}{{- end -}}
+    {{- end -}}
+    {{- $sectionItems = $contactItems -}}
+    {{- if eq (len $sectionItems) 0 -}}{{- continue -}}{{- end -}}
+  {{- end -}}
+  {{- $isFaq := or (in $type "faq") (eq $sectionId "faq-quick") (eq $sectionId "support-faq") -}}
+  {{- /* A FAQ entry needs BOTH halves. /contact/ carries five questions with no
+         answers at all — the design export captured the questions but the
+         answers were never written — so the section rendered as a heading
+         followed by nothing. Answers are the only part that carries
+         information, so an answer-less entry is not a FAQ item and the section
+         is dropped when none survive. Inventing answers here would be worse
+         than the empty heading: it would put unverified product promises in a
+         customer's mouth. */ -}}
+  {{- $faqItems := slice -}}
+  {{- if $isFaq -}}
+    {{- range $sectionItems -}}
+      {{- $fq := "" -}}
+      {{- $fa := "" -}}
+      {{- if reflect.IsMap . -}}
+        {{- $fq = index . "question" | default (index . "title") | default "" -}}
+        {{- $fa = index . "answer" | default "" -}}
+      {{- end -}}
+      {{- $fqIsSlot := findRE `^(?i)\s*item\s*\d+\s*$` (printf "%v" $fq) -}}
+      {{- /* An answer that asserts an unverified property has to go with the
+             question. /support/ asks "Are carbon crystal doors waterproof?" and
+             answers "designed with moisture-resistant surfaces", which is a
+             performance claim: data/page_modules.yaml flags support-faq as
+             FAQ 答案为示例文案，正式上线前需结合真实业务规则确认, and :1938 says
+             具体性能参数需根据真实检测报告确认. Publishing the question without
+             the answer would be worse, so the pair is dropped. */ -}}
+      {{- if and $fq $fa (not $fqIsSlot) -}}
+        {{- $faqPublishable := and
+          (partial "claim.html" (dict "text" (partial "clean-copy.html" (dict "text" $fq))))
+          (partial "claim.html" (dict "text" (partial "clean-copy.html" (dict "text" $fa))))
+        -}}
+        {{- if $faqPublishable -}}
+          {{- $faqItems = $faqItems | append . -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- /* The section is dropped here rather than in the generic guard below,
+           because a FAQ always carries a side image or a title that would keep
+           it alive: /contact/'s five answer-less questions came with a demo
+           image, so the guard saw media and let the heading through with an
+           empty accordion under it. */ -}}
+    {{- if eq (len $faqItems) 0 -}}
+      {{- continue -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $isHero := or (eq $type "hero") (in $type "hero") (in $type "product-hero") (in $type "article-hero") -}}
+  {{- /* Skip a module that would render as an empty shell. Once unverified
+         claims are filtered out, a section can be left with an eyebrow, an
+         empty grid, and a button — e.g. the certifications section on /about/
+         had no certificate images at all and still shipped "View All
+         Certificates". A module with no items, no media, no stats, no form, and
+         no body copy has nothing to say, so it is not rendered. Heroes always
+         render because they carry the page title. */ -}}
+  {{- if not $isHero -}}
+    {{- /* A section whose items were replaced by an EMPTY override is a shell:
+           the data still carries a hand-written title, body and "Read More"
+           button, but every real item was filtered out. Rendering it would
+           advertise a grid that does not exist, so it is dropped outright
+           rather than passed to the copy-based guard below — that guard keeps
+           any section with a title, which is exactly how "Latest Articles"
+           survived with zero articles underneath it. */ -}}
+    {{- $itemsCleared := and (isset $itemOverrides $sectionId) (eq (len $sectionItems) 0) -}}
+    {{- if $itemsCleared -}}
+      {{- continue -}}
+    {{- end -}}
+    {{- $hasItems := gt (len $sectionItems) 0 -}}
+    {{- if $isFaq -}}{{- $hasItems = gt (len $faqItems) 0 -}}{{- end -}}
+    {{- /* Statistics are counted the way they are RENDERED, not the way they are
+           authored. A section can declare four statistics whose values are all
+           in data/unverified_claims.yaml statValues (15+ / 20,000㎡ / 200+ / 40+
+           are the sample figures the factory section itself flags as 示例数据);
+           counting the raw list would keep the section alive on numbers that are
+           then filtered out of the output, leaving a heading over nothing. */ -}}
+    {{- $approvedStatCount := 0 -}}
+    {{- range ($section.stats | default (slice)) -}}
+      {{- with partial "claim.html" (dict "text" (index . "value") "kind" "stat") -}}{{- $approvedStatCount = add $approvedStatCount 1 -}}{{- end -}}
+    {{- end -}}
+    {{- $hasStats := gt $approvedStatCount 0 -}}
+    {{- $hasForm := gt (len ($section.form.fields | default (slice))) 0 -}}
+    {{- /* Media entries that only describe a slot ("type: certificate-images,
+           count: 4") are not media — they are a note that images are missing.
+           Only an entry with an actual source counts. And a source that falls
+           back to /images/demo/ is placeholder photography, not content: the
+           environmental-protection band on the homepage shipped a heading plus
+           one stock interior photo, with all three of its cards filtered out
+           because their titles were unverified claims. A heading over a stock
+           photo reads as a broken page, so it does not count as content. */ -}}
+    {{- $hasMedia := false -}}
+    {{- range ($section.media | default (slice)) -}}
+      {{- $msrc := "" -}}
+      {{- if reflect.IsMap . -}}{{- $msrc = index . "displaySrc" | default (index . "src") | default (index . "image") | default "" -}}{{- else -}}{{- $msrc = . -}}{{- end -}}
+      {{- if and $msrc (ne (printf "%v" $msrc) "") (not (in (printf "%v" $msrc) "/images/demo/")) -}}{{- $hasMedia = true -}}{{- end -}}
+    {{- end -}}
+    {{- /* A section's own TITLE does not count as content. The title is what the
+           section is called, not what it says: /about/ shipped two bands —
+           "OUR STORY & VALUES / From Craftsmanship to Global Trust" and
+           "FACTORY & EQUIPMENT / Advanced Manufacturing Reliable Quality" —
+           whose bodies, items, statistics and images had all been filtered out,
+           leaving a heading floating over 86px of empty background. A visitor
+           reads that as a broken page.
+
+           A BUTTON counts as content only for a call-to-action band, where the
+           headline plus the invitation IS the band. Elsewhere a button is a
+           promise about content that is not on the page: /about/'s
+           certifications section had no certificates at all and still shipped
+           "View All Certificates" pointing at /contact/, which is not a list of
+           certificates. */ -}}
+    {{- $isCtaBand := or (in $type "cta") (in $sectionId "cta") (in $type "subscribe") -}}
+    {{- $hasBody := or (partial "claim.html" (dict "text" $sectionBody)) (partial "claim.html" (dict "text" $section.body2)) -}}
+    {{- $hasButtons := and $isCtaBand (gt (len ($section.buttons | default (slice))) 0) -}}
+    {{- /* A finish row is content even when its explanatory paragraph is gone:
+           the swatches are the section. Without this the six-finish band was
+           dropped as "empty" the moment its body was trimmed. */ -}}
+    {{- $hasFinishes := gt (len ($section.finishes | default (slice))) 0 -}}
+    {{- /* A FAQ with no usable entries is an empty accordion under a heading.
+           Its title does not make it worth rendering — the whole value of the
+           block is the answers — so every keep rule is skipped for FAQ. */ -}}
+    {{- $keep := false -}}
+    {{- if $isFaq -}}
+      {{- $keep = $hasItems -}}
+    {{- else -}}
+      {{- $keep = or $hasItems $hasStats $hasForm $hasMedia (ne $hasBody "") $hasButtons $hasFinishes -}}
+    {{- end -}}
+    {{- if not $keep -}}
+      {{- continue -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $isPageBanner := and $isHero (not (in $type "product")) -}}
+  {{- $isProcess := or (in $type "process") (in $type "feature-cards") (in $section.id "process") -}}
+  {{- $isFilter := or (in $type "filter") (in $section.id "filter") -}}
+  {{- $isForm := or (in $type "form") (gt (len ($section.form.fields | default (slice))) 0) -}}
+  {{- $isNarrow := lt (int ($section.layout.containerWidth | default 1320)) 1100 -}}
+  {{- $sectionCss := $section.cssVars | default "" -}}
+  {{- /* The grid column count is authored in the data file, but how many cards
+         survive filtering is not known until render time. A strip authored as
+         six columns that publishes four cards renders four cards and two empty
+         columns: the grid is ragged, and no checker notices because every card
+         that is present is valid. Clamping the authored count to the real cell
+         count is only safe for a section that renders a SINGLE grid — sections
+         that render an items grid and a media grid share one `--columns`
+         variable, so lowering it for the items would widen the media. Hence the
+         guard on no real media and no stats. */ -}}
+  {{- $realMediaCount := 0 -}}
+  {{- range ($section.media | default (slice)) -}}
+    {{- $mSource := "" -}}
+    {{- if reflect.IsMap . -}}{{- $mSource = index . "displaySrc" | default (index . "src") | default "" -}}{{- end -}}
+    {{- if $mSource -}}{{- $realMediaCount = add $realMediaCount 1 -}}{{- end -}}
+  {{- end -}}
+  {{- if and (eq $realMediaCount 0) (eq (len ($section.stats | default (slice))) 0) (gt (len $sectionItems) 1) -}}
+    {{- with findRE "--columns:\\s*[0-9]+" $sectionCss -}}
+      {{- $authoredCols := index . 0 | replaceRE "--columns:\\s*" "" | int -}}
+      {{- if and (gt $authoredCols 1) (lt (len $sectionItems) $authoredCols) -}}
+        {{- $sectionCss = replaceRE "--columns:\\s*[0-9]+" (printf "--columns: %d" (len $sectionItems)) $sectionCss -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and $isHero $heroOverride -}}
+    {{- $sectionCss = replaceRE "--section-image: *url\\([^)]*\\)" (printf "--section-image: url('%s')" $heroOverride) $sectionCss -}}
+    {{- if not (in $sectionCss "--section-image") -}}
+      {{- $sectionCss = printf "%s --section-image: url('%s');" $sectionCss $heroOverride -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* Background images referenced from the data files still use the old
+         /images/... paths; resolve them to processed assets at render time. */ -}}
+  {{- $sectionCss = partial "css-vars.html" (dict "css" $sectionCss "width" 1600) -}}
+  {{- /* Sections paint their own background from the data file. In dark mode the
+         text tokens flip to light values, so a section that paints itself light
+         would end up light-on-light. Classify the authored colour here and let
+         the stylesheet pin those sections to light-surface ink. */ -}}
+  {{- $authoredBg := "" -}}
+  {{- with findRE "--section-bg:\\s*#[0-9A-Fa-f]{3,6}" $sectionCss -}}
+    {{- $authoredBg = index . 0 | replaceRE "--section-bg:\\s*" "" -}}
+  {{- end -}}
+  {{- $hasBgImage := or $section.layout.backgroundDisplayExists (and $isHero $heroOverride) -}}
+  {{- $surface := "" -}}
+  {{- if $hasBgImage -}}
+    {{- /* A background image is painted under a dark gradient overlay, so the
+           surface reads as dark no matter what flat colour sits beneath it. */ -}}
+    {{- $surface = "dark" -}}
+  {{- else -}}
+    {{- $surface = partial "surface.html" (dict "color" $authoredBg) -}}
+  {{- end -}}
+  {{- /* Two consecutive bands painting the SAME flat colour have no boundary
+         between them: the seam is only visible as a double gap, which reads as a
+         spacing accident rather than a section break. Nothing in the data file
+         prevents neighbours from matching, and seven pairs do (/about/ runs three
+         white bands in a row, /products/ splits its listing across two #F8F4EE
+         bands). Merging them into one continuous field is the honest reading —
+         they ARE one visual block — so the second one takes a tighter top gap
+         instead of a full section gap. A band with a background image is its own
+         boundary and is never merged. */ -}}
+  {{- $thisBg := "" -}}
+  {{- if not $hasBgImage -}}{{- $thisBg = $authoredBg -}}{{- end -}}
+  {{- $isContinued := and (ne $thisBg "") (eq $thisBg $prevBg) (not $isHero) -}}
+  {{- $prevBg = $thisBg -}}
+  {{- /* Vertical rhythm. The stylesheet has carried .is-loud and .is-quiet since
+         the design-system rewrite, but no template ever emitted either, so all
+         eleven home bands and every inner page padded at the same 88px and a
+         long page read as one undifferentiated stack. Each section also carries
+         its authored --pt inline, and an inline custom property beats any class,
+         so a class can only ever RAISE or TRIM the authored number, never
+         replace it. The rule therefore reads the authored --pt back out and:
+           - loud  (max()): a band that already asked for >=120px, or one of the
+             conversion bands (CTA / subscribe), which are the page's closing
+             statement and deserve separation from the body above them;
+           - quiet (min()): a band that asked for <=88px, which is the sheet's
+             default and therefore a band asking NOT to be treated as a full
+             section break;
+           - 0px is left completely alone. Twenty-one bands are authored at 0
+             because they must meet their neighbour seamlessly (full-bleed
+             image bands, the home hero). A rhythm class that padded those
+             would tear a visible gap into a continuous image field. */ -}}
+  {{- $authoredPt := 0 -}}
+  {{- with findRE "--pt:\\s*[0-9]+" $sectionCss -}}
+    {{- $authoredPt = index . 0 | replaceRE "--pt:\\s*" "" | int -}}
+  {{- end -}}
+  {{- $isConversionBand := or (in $type "cta") (in $type "subscribe") (in $sectionId "cta") -}}
+  {{- /* Conversion bands (the closing CTA / subscribe strips) used to be forced
+         to the loud 120px regardless of what they asked for. Their authored
+         values are 76 / 78 / 78 / 86 / 88px — a deliberate descending hierarchy
+         from the biggest closing statement to the smallest inline one — and
+         flattening all five to 120px threw that away and made the shortest of
+         them the tallest band on its page. They are excluded from both clamps
+         so the authored spacing is honoured, while still taking the plain
+         section padding as the fallback when nothing is authored. */ -}}
+  {{- $isLoud := and (not $isHero) (not $isPageBanner) (not $isConversionBand) (gt $authoredPt 0) (ge $authoredPt 120) -}}
+  {{- $isQuiet := and (not $isHero) (not $isPageBanner) (not $isConversionBand) (not $isLoud) (gt $authoredPt 0) (le $authoredPt 88) -}}
+  {{- /* Everything above reads the authored stylesheet string ($--section-bg for
+         the surface, --pt for the rhythm tier). Only now, with those decisions
+         taken, drop the declarations that merely restate the stylesheet default:
+         the band still computes the same values, because .json-module[data-vars]
+         in assets/css/site.css declares them. */ -}}
+  {{- $hasAuthoredVars := ne $sectionCss "" -}}
+  {{- $emittedCss := $sectionCss -}}
+  {{- if $hasAuthoredVars -}}
+    {{- $emittedCss = partial "css-vars-compact.html" (dict "css" $sectionCss "surface" $surface) -}}
+  {{- end -}}
+  <section id="{{ $sectionId }}" class="json-module module-{{ anchorize $type }}{{ if $isHero }} is-hero{{ end }}{{ if $isContinued }} is-continued{{ end }}{{ if $isPageBanner }} is-page-banner{{ end }}{{ if $isLoud }} is-loud{{ end }}{{ if $isQuiet }} is-quiet{{ end }}{{ if $section.rendering.dark }} is-dark{{ end }}{{ if $section.layout.fullBleed }} is-full-bleed{{ end }}{{ if $isNarrow }} is-narrow{{ end }}{{ if or $section.layout.backgroundDisplayExists (and $isHero $heroOverride) }} has-bg-image{{ end }}" data-section="{{ $sectionId }}"{{ if $hasAuthoredVars }} data-vars{{ end }}{{ with $surface }} data-surface="{{ . }}"{{ end }}{{ with $emittedCss }} style="{{ . | safeCSS }}"{{ end }}>
+    <div class="json-module-inner">
+      {{ if $isHero }}
+        {{- /* With the duplicate picture column gone (see below), a hero whose
+               banner already carries the photograph has a single column of copy.
+               The grid stays two-column for heroes that still own a picture, so
+               the modifier is what collapses it — declaring one full-width track
+               here rather than relying on the empty second track collapsing. */ -}}
+        <div class="json-hero-grid{{ if $hasBgImage }} is-banner-only{{ end }}">
+          <div class="json-module-copy">
+            {{ with (partial "page-breadcrumb.html" (dict "text" $section.breadcrumb "page" $PageCtx)) }}{{ . | safeHTML }}{{ end }}
+            {{- $effTitle := $section.title }}{{ with $heroTitleOverride }}{{ $effTitle = . }}{{ end }}
+            <h1 class="json-title">{{ $effTitle }}</h1>
+            {{- /* The hero carries one headline and one line of context, nothing
+                   else. The eyebrow, the body paragraph and the bullet list
+                   were three more layers of copy over the same photograph and
+                   pushed the headline into a stack; the owner asked for one
+                   title plus one subtitle. A hero subtitle is the authored
+                   `subtitle` when there is one, otherwise the first sentence
+                   of the authored `body` — the two fields editors already
+                   know, so the CMS contract does not change. */ -}}
+            {{- $effSubtitle := $section.subtitle }}{{ with $heroSubtitleOverride }}{{ $effSubtitle = . }}{{ end }}
+            {{- $effBody := $section.body }}{{ with $heroBodyOverride }}{{ $effBody = . }}{{ end }}
+            {{- $heroSubtitle := $effSubtitle }}{{ if not $heroSubtitle }}{{ $heroSubtitle = $effBody }}{{ end }}
+            {{- with $heroSubtitle }}
+              {{- $first := index (findRE `^[^.?!]+[.?!]?` . 1) 0 | default . -}}
+              {{- with (partial "claim.html" (dict "text" (partial "clean-copy.html" (dict "text" $first)))) }}<p class="json-subtitle">{{ . }}</p>{{ end }}
+            {{- end }}
+            <div class="json-button-row">
+              {{- $effButtons := $section.buttons }}{{ with $heroButtonsOverride }}{{ $effButtons = . }}{{ end }}
+              {{ range $effButtons }}
+                {{- $button := . -}}
+                {{- $variant := (index $button "variant") | default "" -}}
+                {{- /* A button that points at the page you are already on is a
+                       dead control — see layouts/partials/button-url.html. */ -}}
+                {{- $href := partial "button-url.html" (dict "url" (index $button "url") "label" (index $button "label") "currentPath" $currentPath "samePageAnchor" $formAnchor) -}}
+                {{- with $href }}<a class="button {{ if in $variant "primary" }}primary{{ else if in $variant "outline" }}outline{{ else }}secondary{{ if in $variant "dark" }} dark{{ end }}{{ end }}" href="{{ . }}">{{ index $button "label" }}</a>{{ end }}
+              {{ else }}
+                {{- $quoteHref := partial "button-url.html" (dict "url" "/contact/" "label" "Request a Quote" "currentPath" $currentPath "samePageAnchor" $formAnchor) -}}
+                {{- $productsHref := partial "button-url.html" (dict "url" "/products/" "label" "View Collection" "currentPath" $currentPath) -}}
+                {{ with $quoteHref }}<a class="button primary" href="{{ . }}">Request a Quote</a>{{ end }}
+                {{ with $productsHref }}<a class="button secondary dark" href="{{ . }}">View Collection</a>{{ end }}
+              {{ end }}
+            </div>
+            {{ with $section.downloadLabel }}
+              {{ if and . (gt (len .) 0) }}
+                {{- $dlHref := partial "button-url.html" (dict "url" ($section.downloadUrl | default "/contact/") "label" $section.downloadLabel "currentPath" $currentPath "samePageAnchor" $formAnchor) -}}
+                {{ with $dlHref }}
+                <div class="json-download-row">
+                  <a class="button outline" href="{{ . }}">{{ $section.downloadLabel }} <span aria-hidden="true">-></span></a>
+                </div>
+                {{ end }}
+              {{ end }}
+            {{ end }}
+          </div>
+          {{- /* A hero that paints a background image ALREADY shows that picture
+                 full width behind the copy. Rendering the same file again as a
+                 framed <picture> in the right column put one photograph on the
+                 screen twice — same demo asset, once veiled and once cropped to
+                 4:3 — and it cost hundreds of KB of the homepage image budget for
+                 the privilege. When the band has a background image, the banner
+                 IS the image; the column is dropped. Heroes with no background
+                 keep their picture column. */ -}}
+          {{ if not $hasBgImage }}
+          <div class="json-media">
+            {{ with $section.media }}
+              {{ range first 1 . }}
+                {{- $media := . -}}
+                {{- $displaySrc := (index $media "displaySrc") | default (index $media "src") -}}
+                {{- if $heroOverride -}}{{- $displaySrc = $heroOverride -}}{{- end -}}
+                {{- $heroAltText := index $media "alt" | default (index $media "label") | default "Design visual" -}}
+                {{- if and (eq $pageType "home") $heroAltOverride -}}{{- $heroAltText = $heroAltOverride -}}{{- end -}}
+                {{ if $displaySrc }}
+                  {{- $heroImg := partial "img.html" (dict
+                      "src" $displaySrc
+                      "alt" $heroAltText
+                      "sizes" "(min-width: 1000px) 46vw, 92vw"
+                      "loading" "eager"
+                      "fetchpriority" "high"
+                      "ratio" "5/4"
+                      "class" "json-hero-media-img") -}}
+                  {{ with $heroEditKey }}<div data-edit-key="{{ . }}" data-edit-file="{{ $heroEditFile }}">{{ $heroImg }}</div>{{ else }}{{ $heroImg }}{{ end }}
+                {{ else }}
+                  <div class="json-faux-media"><span>{{ index $media "label" | default (index $media "alt") | default "Door visual" }}</span></div>
+                {{ end }}
+              {{ end }}
+            {{ else }}
+              <div class="json-faux-media"><span>{{ $section.title }}</span></div>
+            {{ end }}
+          </div>
+          {{ end }}
+        </div>
+      {{ else if eq $type "media-row" }}
+        <div class="json-section-head">
+          {{ with $section.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+          {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+          {{ with (partial "claim.html" (dict "text" $sectionBody)) }}<p class="json-body">{{ . }}</p>{{ end }}
+        </div>
+        {{ with $section.media }}
+          <div class="json-thumbs-row">
+            {{ range . }}
+              {{- $media := . -}}
+              {{- $displaySrc := (index $media "displaySrc") | default (index $media "src") -}}
+              <div class="json-thumb">
+                {{ if $displaySrc }}
+                  {{ partial "img.html" (dict "src" $displaySrc "alt" (index $media "alt" | default (index $media "label") | default "Detail") "sizes" "(min-width: 900px) 30vw, 90vw" "ratio" (partial "card-ratio.html" (dict "path" $displaySrc))) }}
+                {{ else }}
+                  <div class="json-faux-media"><span>{{ index $media "label" | default "Detail" }}</span></div>
+                {{ end }}
+              </div>
+            {{ end }}
+          </div>
+        {{ end }}
+      {{ else if eq $type "split-content" }}
+        <div class="json-split">
+          <div class="json-split-copy">
+            {{ with $section.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+            {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+            {{ with $section.body }}
+              {{ $paragraphs := split . "\n\n" }}
+              {{ range $paragraphs }}<p>{{ . }}</p>{{ end }}
+            {{ end }}
+          </div>
+          <div class="json-split-media">
+            {{ with $section.media }}
+              {{ range first 1 . }}
+                {{- $media := . -}}
+                {{- $displaySrc := (index $media "displaySrc") | default (index $media "src") -}}
+                {{ if $displaySrc }}
+                  {{ partial "img.html" (dict "src" $displaySrc "alt" (index $media "alt" | default (index $media "label") | default "Overview") "sizes" "(min-width: 900px) 48vw, 92vw" "ratio" (partial "card-ratio.html" (dict "path" $displaySrc))) }}
+                {{ else }}
+                  <div class="json-faux-media"><span>{{ index $media "label" | default "Overview" }}</span></div>
+                {{ end }}
+              {{ end }}
+            {{ end }}
+          </div>
+        </div>
+      {{ else if eq $type "spec-table" }}
+        <div class="json-section-head">
+          {{ with $section.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+          {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+          {{ with (partial "claim.html" (dict "text" $sectionBody)) }}<p class="json-body">{{ . }}</p>{{ end }}
+        </div>
+        <div class="json-spec-table">
+          {{ range $section.items }}
+            {{- $item := . -}}
+            <div class="json-spec-row">
+              <span class="json-spec-label">{{ index $item "label" }}</span>
+              <span class="json-spec-value">{{ index $item "value" }}</span>
+            </div>
+          {{ end }}
+        </div>
+      {{ else if eq $type "finish-swatches" }}
+        <div class="json-section-head">
+          {{ with $section.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+          {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+          {{ with (partial "claim.html" (dict "text" $sectionBody)) }}<p class="json-body">{{ . }}</p>{{ end }}
+        </div>
+        <div class="json-finish-swatches">
+          {{ range $section.finishes }}
+            {{- $swatch := . -}}
+            {{- $parts := split $swatch " " -}}
+            {{- /* The colour token is data, so it is validated before it reaches
+                   `style`. `background:{{ $hex }}` with an unchecked value lets a
+                   CMS editor inject arbitrary declarations (even a `url(...)`).
+                   Same convention and same regex as the finish row further down
+                   this file, which already validated — this block predated it. */ -}}
+            {{- $hex := findRE `^#[0-9A-Fa-f]{3,6}$` (index $parts (sub (len $parts) 1)) 1 -}}
+            {{- $nameParts := first (sub (len $parts) 1) $parts -}}
+            {{- $name := delimit $nameParts " " -}}
+            {{- with $hex -}}
+              <div class="json-swatch">
+                <span class="json-swatch-chip" style="background:{{ index . 0 }}"></span>
+                <span class="json-swatch-label">{{ $name }}</span>
+              </div>
+            {{- else -}}
+              <span class="json-chip">{{ $swatch }}</span>
+            {{- end }}
+          {{ end }}
+          {{ with $section.buttons }}
+            {{ range . }}
+              <a class="json-swatch json-swatch-custom" href="{{ index . "url" }}">
+                <span class="json-swatch-chip json-swatch-plus">+</span>
+                <span class="json-swatch-label">{{ index . "label" }}</span>
+              </a>
+            {{ end }}
+          {{ end }}
+        </div>
+      {{ else if eq $type "benefit-grid" }}
+        {{- $iconSvgs := dict
+          "Scratch Resistant" "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'><path d='M6 3h12l3 6-9 12L3 9z'/><path d='M3 9h18'/></svg>"
+          "Moisture Resistant" "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'><path d='M12 3c-4 5-7 8-7 12a7 7 0 1 0 14 0c0-4-3-7-7-12z'/></svg>"
+          "Sound Insulation" "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'><path d='M3 9v6h4l5 4V5L7 9H3z'/><path d='M16 6c2 2 2 10 0 12'/><path d='M19 3c4 4 4 14 0 18'/></svg>"
+          "Easy Maintenance" "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'><path d='M12 3l1.8 4.5L18 9l-4.2 1.5L12 15l-1.8-4.5L6 9l4.2-1.5z'/><path d='M19 14l.9 2.3L22 17l-2.1.7L19 20l-.9-2.3L16 17l2.1-.7z'/></svg>"
+          "Eco-Friendly" "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'><path d='M3 21c0-9 6-15 18-15 0 12-6 18-15 18a3 3 0 0 1-3-3z'/><path d='M3 21l9-9'/></svg>"
+          "Stable Structure" "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'><path d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z'/><path d='M9 12l2 2 4-4'/></svg>"
+        -}}
+        <div class="json-grid json-benefit-grid">
+          {{ range $section.items }}
+            {{- $item := . -}}
+            {{- $title := index $item "title" -}}
+            {{- $icon := index $iconSvgs $title -}}
+            <article class="json-card">
+              {{ if $icon }}<div class="json-benefit-icon">{{ $icon | safeHTML }}</div>{{ end }}
+              <div class="json-card-body">
+                <h3>{{ $title }}</h3>
+                {{ with (partial "clean-copy.html" (dict "text" (index $item "description"))) }}<p>{{ . }}</p>{{ end }}
+              </div>
+            </article>
+          {{ end }}
+        </div>
+      {{ else if eq $type "mini-features" }}
+        {{- $miniIcons := dict
+          "Light Luxury Simple" "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>"
+          "Premium Quality" "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'><path d='M12 3l2.5 5 5.5 1-4 4 1 5.5L12 16l-5 2.5 1-5.5-4-4 5.5-1z'/></svg>"
+          "Durable Service" "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'><path d='M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z'/><path d='M9 12l2 2 4-4'/></svg>"
+        -}}
+        <div class="json-mini-features">
+          {{ range $section.items }}
+            {{- $item := . -}}
+            {{- $title := index $item "title" -}}
+            {{- $icon := index $miniIcons $title -}}
+            <div class="json-mini-feature">
+              {{ if $icon }}<span class="json-mini-icon">{{ $icon | safeHTML }}</span>{{ end }}
+              <span class="json-mini-label">{{ $title }}</span>
+            </div>
+          {{ end }}
+        </div>
+      {{ else if eq $type "spec-and-finishes" }}
+        <div class="json-spec-finishes">
+          <div class="json-spec-finishes-col">
+            {{ with $section.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+            {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+            {{ with (partial "claim.html" (dict "text" $sectionBody)) }}<p class="json-body">{{ . }}</p>{{ end }}
+            <div class="json-spec-table">
+              {{ range $section.items }}
+                {{- $item := . -}}
+                <div class="json-spec-row">
+                  <span class="json-spec-label">{{ index $item "label" }}</span>
+                  <span class="json-spec-value">{{ index $item "value" }}</span>
+                </div>
+              {{ end }}
+            </div>
+          </div>
+          <div class="json-spec-finishes-col">
+            {{ with (partial "claim.html" (dict "text" $section.title2)) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+            {{ with (partial "claim.html" (dict "text" $section.body2)) }}<p class="json-body">{{ . }}</p>{{ end }}
+            <div class="json-finish-swatches">
+              {{ range $section.finishes }}
+                {{- $swatch := . -}}
+                {{- $parts := split $swatch " " -}}
+                {{- /* Validated for the same reason as the finish-swatches block
+                       above: the hex is data and reaches `style` directly. */ -}}
+                {{- $hex := findRE `^#[0-9A-Fa-f]{3,6}$` (index $parts (sub (len $parts) 1)) 1 -}}
+                {{- $nameParts := first (sub (len $parts) 1) $parts -}}
+                {{- $name := delimit $nameParts " " -}}
+                {{- with $hex -}}
+                  <div class="json-swatch">
+                    <span class="json-swatch-chip" style="background:{{ index . 0 }}"></span>
+                    <span class="json-swatch-label">{{ $name }}</span>
+                  </div>
+                {{- else -}}
+                  <span class="json-chip">{{ $swatch }}</span>
+                {{- end }}
+              {{ end }}
+              {{ with $section.buttons }}
+                {{ range . }}
+                  <a class="json-swatch json-swatch-custom" href="{{ index . "url" }}">
+                    <span class="json-swatch-chip json-swatch-plus">+</span>
+                    <span class="json-swatch-label">{{ index . "label" }}</span>
+                  </a>
+                {{ end }}
+              {{ end }}
+            </div>
+          </div>
+        </div>
+      {{ else if eq $type "case-hero" }}
+        <div class="json-hero-grid json-case-hero">
+          <div class="json-module-copy">
+            {{ with (partial "page-breadcrumb.html" (dict "text" $section.breadcrumb "page" $PageCtx)) }}{{ . | safeHTML }}{{ end }}
+            {{ with $section.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+            <h1 class="json-title">{{ $section.title }}</h1>
+            {{ with $section.subtitle }}<p class="json-subtitle">{{ . }}</p>{{ end }}
+            {{ with (partial "claim.html" (dict "text" $sectionBody)) }}<p class="json-body">{{ . }}</p>{{ end }}
+            {{ with $section.tags }}
+              <div class="json-case-tags">
+                {{ range . }}
+                  <span class="json-case-tag">{{ index . "label" }}</span>
+                {{ end }}
+              </div>
+            {{ end }}
+          </div>
+          <div class="json-media">
+            {{ with $section.media }}
+              {{ range first 1 . }}
+                {{- $media := . -}}
+                {{- $displaySrc := (index $media "displaySrc") | default (index $media "src") -}}
+                {{ if $displaySrc }}
+                  {{ partial "img.html" (dict "src" $displaySrc "alt" (index $media "alt" | default (index $media "label") | default "Case visual") "sizes" "(min-width: 900px) 60vw, 92vw" "ratio" "16/9") }}
+                {{ else }}
+                  <div class="json-faux-media"><span>{{ index $media "label" | default "Case visual" }}</span></div>
+                {{ end }}
+              {{ end }}
+            {{ else }}
+              <div class="json-faux-media"><span>{{ $section.title }}</span></div>
+            {{ end }}
+          </div>
+        </div>
+      {{ else if eq $type "case-overview" }}
+        <div class="json-case-overview">
+          <div class="json-case-overview-col">
+            {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+            {{ with $section.body }}
+              {{ $paragraphs := split . "\n\n" }}
+              {{ range $paragraphs }}<p>{{ . }}</p>{{ end }}
+            {{ end }}
+          </div>
+          <div class="json-case-overview-col">
+            <div class="json-case-specs">
+              {{ range $section.specs }}
+                <div class="json-case-spec">
+                  <span class="json-case-spec-label">{{ index . "label" }}</span>
+                  <span class="json-case-spec-value">{{ index . "value" }}</span>
+                </div>
+              {{ end }}
+            </div>
+          </div>
+        </div>
+      {{ else if eq $type "case-gallery" }}
+        <div class="json-case-gallery">
+          {{ with $section.media }}
+            <div class="json-grid">
+              <div class="json-gallery-main">
+                {{ range first 1 . }}
+                  {{- $media := . -}}
+                  {{- $displaySrc := (index $media "displaySrc") | default (index $media "src") -}}
+                  {{ if $displaySrc }}
+                    {{ partial "img.html" (dict "src" $displaySrc "alt" (index $media "alt" | default (index $media "label") | default "Gallery") "sizes" "(min-width: 900px) 48vw, 92vw" "ratio" (partial "card-ratio.html" (dict "path" $displaySrc))) }}
+                  {{ end }}
+                {{ end }}
+              </div>
+              <div class="json-gallery-thumbs">
+                {{ range . }}
+                  {{- $media := . -}}
+                  {{- $displaySrc := (index $media "displaySrc") | default (index $media "src") -}}
+                  {{ if $displaySrc }}
+                    {{ partial "img.html" (dict "src" $displaySrc "alt" (index $media "alt" | default (index $media "label") | default "Thumbnail") "sizes" "(min-width: 900px) 24vw, 46vw" "ratio" "4/3") }}
+                  {{ end }}
+                {{ end }}
+              </div>
+            </div>
+          {{ end }}
+        </div>
+      {{ else if eq $type "case-solution" }}
+        <div class="json-case-solution">
+          {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+          <div class="json-grid json-solution-grid">
+            {{ range $section.items }}
+              {{- $item := . -}}
+              <div class="json-solution-item">
+                <h3>{{ index $item "title" }}</h3>
+                {{ with (partial "clean-copy.html" (dict "text" (index $item "description"))) }}<p>{{ . }}</p>{{ end }}
+              </div>
+            {{ end }}
+          </div>
+        </div>
+      {{ else if eq $type "case-products" }}
+        <div class="json-section-head">
+          {{ with $section.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+          {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+          {{ with (partial "claim.html" (dict "text" $sectionBody)) }}<p class="json-body">{{ . }}</p>{{ end }}
+        </div>
+        <div class="json-grid json-case-products">
+          {{ range $section.items }}
+            {{- $item := . -}}
+            <article class="json-card">
+              {{- $displayImage := (index $item "displayImage") | default (index $item "image") -}}
+              {{ if $displayImage }}
+                <div class="json-card-media">{{ partial "img.html" (dict "src" $displayImage "alt" (index $item "title") "sizes" "(min-width: 900px) 30vw, 90vw" "ratio" (partial "card-ratio.html" (dict "path" $displayImage))) }}</div>
+              {{ else if (index $item "image") }}
+                <div class="json-faux-media"><span>{{ index $item "title" }}</span></div>
+              {{ end }}
+              <div class="json-card-body">
+                {{ with (index $item "subtitle") }}<p class="json-card-subtitle">{{ . }}</p>{{ end }}
+                <h3>{{ index $item "title" }}</h3>
+                {{ with (partial "clean-copy.html" (dict "text" (index $item "description"))) }}<p>{{ . }}</p>{{ end }}
+              </div>
+            </article>
+          {{ end }}
+        </div>
+      {{ else if $isFaq }}
+        <div class="json-section-head">
+          {{ with $section.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+          {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+          {{ with (partial "claim.html" (dict "text" $sectionBody)) }}<p class="json-body">{{ . }}</p>{{ end }}
+        </div>
+        <div class="json-faq-list">
+          {{ range $faqItems }}
+            {{- $q := index . "question" | default (index . "title") | default "" -}}
+            {{- $a := index . "answer" | default "" -}}
+            <details class="json-faq-item"{{ if index . "open" }} open{{ end }}>
+              <summary>
+                <span class="json-faq-question">{{ $q }}</span>
+                <span class="json-faq-marker" aria-hidden="true"></span>
+              </summary>
+              <div class="json-faq-answer"><p>{{ $a }}</p></div>
+            </details>
+          {{ end }}
+        </div>
+      {{ else if eq $type "scenario-application" }}
+        {{- /* This band was the only one on the site that did not line up with
+               the page grid: it carried its own 1000px column inside a 1440px
+               shell, so it sat 220px in from every band above and below it, and
+               printed a single 1000x862 card whose 4:3 photo was the tallest
+               thing on the homepage. Widening that one column would not have
+               fixed it — the same card at 1440 is 1080px of photo. The band is
+               a picture plus a short caption, so it is laid out as one: media
+               left, copy right, both on the shared grid. */ -}}
+        {{- $scItem := index ($section.items | default (slice)) 0 -}}
+        {{- $scMedia := index ($section.media | default (slice)) 0 -}}
+        {{- $scSrc := "" -}}
+        {{- $scAlt := "" -}}
+        {{- with $scItem -}}
+          {{- $scAlt = (index . "displayImageAlt") | default (index . "title") | default "" -}}
+          {{- $scSrc = (index . "displayImage") | default (index . "image") -}}
+        {{- end -}}
+        {{- with $scMedia -}}
+          {{- $mediaSrc := (index . "displaySrc") | default (index . "src") | default "" -}}
+          {{- if $mediaSrc -}}
+            {{- $scSrc = $mediaSrc -}}
+            {{- $scAlt = (index . "alt") | default (index . "label") | default $scAlt -}}
+          {{- end -}}
+        {{- end -}}
+        <div class="json-scenario-split">
+          <div class="json-scenario-media">
+            {{ if $scSrc }}
+              {{ partial "img.html" (dict "src" $scSrc "alt" $scAlt "sizes" "(min-width: 900px) 58vw, 92vw" "ratio" (partial "card-ratio.html" (dict "path" $scSrc))) }}
+            {{ else }}
+              <div class="json-faux-media"><span>{{ $section.title }}</span></div>
+            {{ end }}
+          </div>
+          <div class="json-scenario-copy">
+            {{ with $section.eyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+            {{ with (partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section)))) }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+            {{ with (partial "claim.html" (dict "text" $sectionBody)) }}<p class="json-body">{{ . }}</p>{{ end }}
+            {{ with $scItem }}
+              {{ with (partial "claim.html" (dict "text" (index . "title"))) }}<h3 class="json-scenario-heading">{{ . }}</h3>{{ end }}
+              {{ with partial "clean-copy.html" (dict "text" ((index . "description") | default (index . "body"))) }}<p class="json-scenario-text">{{ . }}</p>{{ end }}
+            {{ end }}
+            {{ with $section.buttons }}
+              <div class="json-button-row">
+                {{ range . }}
+                  {{- $b := . -}}
+                  {{- $bUrl := partial "button-url.html" (dict "url" (index $b "url") "label" (index $b "label") "currentPath" $currentPath "samePageAnchor" $formAnchor) -}}
+                  {{ with $bUrl }}<a class="button {{ if in ((index $b "variant") | default "") "primary" }}primary{{ else }}outline{{ end }}" href="{{ . }}">{{ index $b "label" }}</a>{{ end }}
+                {{ end }}
+              </div>
+            {{ end }}
+          </div>
+        </div>
+      {{ else }}
+        {{- /* The head is emitted only when it has something to say. It used to
+               be unconditional, so a section that authored only a title that
+               the claim filter then removed still printed
+               `<div class="json-section-head"></div>` — an empty box carrying a
+               48px bottom margin. Four pages shipped one (/products/ twice,
+               /support/ once, home once), each reading as a collapsed gap the
+               eye cannot account for. */ -}}
+        {{- $headEyebrow := $section.eyebrow -}}
+        {{- $headTitle := partial "claim.html" (dict "text" (partial "section-title.html" (dict "text" $section.title "doc" $section))) -}}
+        {{- $headBody := partial "claim.html" (dict "text" $sectionBody) -}}
+        {{- if and $isContactCards (not $headTitle) }}
+        {{- /* The contact-card section's authored title is a generic scaffold
+               label that the claim filter removes. Its cards are h3, so without
+               a real section heading the page outline jumps from h1 to h3.
+               Keep the visual design unchanged and open the section for
+               assistive technology with a screen-reader-only h2. */ -}}
+        <h2 class="sr-only">Contact information</h2>
+        {{- end }}
+        {{- if or $headEyebrow $headTitle $headBody }}
+        <div class="json-section-head">
+          {{ with $headEyebrow }}<p class="json-eyebrow">{{ . }}</p>{{ end }}
+          {{ with $headTitle }}<h2 class="json-title">{{ . }}</h2>{{ end }}
+          {{ with $headBody }}<p class="json-body">{{ . }}</p>{{ end }}
+        </div>
+        {{- end }}
+        {{ if $isFilter }}
+          {{- /* The design export shipped five pills reading "Style: All",
+                 "Application: All", "Color: All", "Opening Type: All",
+                 "Finish: All" — five controls that all said "All" and none of
+                 which did anything, on a page whose category cards already
+                 linked to /products/?category=… which nothing read. The bar now
+                 lives inside the product-grid section (below), built from the
+                 products actually rendered by assets/js/filter.js. Nothing is
+                 emitted here: a heading reading "Filter Bar" over an empty row
+                 is exactly the scaffold this cleanup exists to remove. */ -}}
+        {{ end }}
+
+        {{- if eq $type "product-grid" -}}{{- $pageRef.Store.Set "hasFilter" true -}}{{- end -}}
+        {{ if eq $type "product-grid" }}
+          {{- /* The filter pills need each category's display title, which lives in
+                 data/product_categories.yaml. assets/js/filter.js reads this
+                 slug→title map so the pills read "Flush & Minimal Doors", not the
+                 capitalised slug "Modern Minimalist Doors" (its humanise fallback). */ -}}
+          {{- $filterLabels := dict -}}
+          {{- range hugo.Data.product_categories.categories -}}
+            {{- $filterLabels = merge $filterLabels (dict .slug .title) -}}
+          {{- end -}}
+          <script type="application/json" data-filter-labels>{{ $filterLabels | jsonify | safeJS }}</script>
+          <div class="json-filter-row" data-product-filters hidden></div>
+          <p class="json-filter-empty" data-product-filters-empty hidden>No products match that filter.</p>
+          {{- /* The bar rewrites the grid without a page load, so the change has to
+                 be announced: a screen reader user who pressed "Office Doors" gets
+                 no new page and, from a pill, no focus move either. The region is
+                 empty and always present — a live region injected after load is
+                 missed by some AT. */ -}}
+          <p class="sr-only" role="status" aria-live="polite" data-product-filters-status></p>
+        {{ end }}
+
+        {{ with $sectionItems }}
+          <div class="json-grid{{ if $isProcess }} json-process-grid{{ end }}{{ if eq $type "icon-strip" }} json-tile-grid{{ end }}"{{ if eq $type "product-grid" }} data-product-grid{{ end }}>
+            {{ range $itemIndex, $item := . }}
+              {{- $itemUrl := (index $item "url") | default "" -}}
+              {{- $itemCategory := partial "product-category-slug.html" $item -}}
+              {{- if and (eq $type "category-cards") (or (not $itemUrl) (eq $itemUrl "/contact/")) -}}
+                {{- $itemUrl = printf "/products/?category=%s#product-grid" $itemCategory -}}
+              {{- else -}}
+                {{- /* A card that names a product page must not link to one this
+                       build did not emit. See layouts/partials/resolve-card-url.html. */ -}}
+                {{- $itemUrl = partial "resolve-card-url.html" (dict "url" $itemUrl "fallback" (cond (in (slice "product-grid" "category-cards") $type) "/products/" "")) -}}
+                {{- /* Degrading a missing product page to the catalogue is only a
+                       convenience off that page; on /products/ itself it would
+                       turn the card into a link back to the page being read. */ -}}
+                {{- if and $itemUrl $currentPath (eq $itemUrl $currentPath) -}}{{- $itemUrl = "" -}}{{- end -}}
+              {{- end -}}
+              {{- $hasUrl := and $itemUrl (gt (len $itemUrl) 0) -}}
+              {{- $itemTitle := index $item "title" | default "" -}}
+              {{- $imageOnlyCard := or (eq $sectionId "product-grid") (eq $sectionId "material-showcase") -}}
+              <article class="json-card{{ if $hasUrl }} has-link{{ end }}" data-product-category="{{ $itemCategory }}" data-product-title="{{ $itemTitle | anchorize }}">
+                {{- /* The overlay link covers the whole card so a click anywhere on
+                       the photograph, heading, or empty space opens the item.
+
+                       It used to be suppressed whenever the card carried a
+                       button ("buttons own the clickable area"), which meant a
+                       product card — always given a single `View Product`
+                       button by _markdown-list-items.html — never got the
+                       overlay at all, and the card was dead to the mouse. The
+                       button is a 12-character target in the corner; the
+                       photograph is the thing people aim at. Both now point at
+                       the same URL, and `.json-card-actions` is lifted above
+                       the overlay so the button stays a real, focusable
+                       control rather than a covered one.
+
+                       The overlay itself carries no text, so a screen reader
+                       would announce it as a nameless "link"; its accessible
+                       name comes from aria-label built out of the card's own
+                       title. A card with no title has nothing honest to
+                       announce, so the overlay is not emitted and the card is
+                       simply not clickable.
+
+                       A card with two or more actions stays opted out: the
+                       click would have to pick one of them, and guessing which
+                       is worse than leaving the choice to the buttons. */ -}}
+                {{- $itemActions := (index $item "buttons") | default (slice) -}}
+                {{- $singleTarget := le (len $itemActions) 1 -}}
+                {{- if and $hasUrl $itemTitle $singleTarget -}}
+                  <a href="{{ $itemUrl }}" class="json-card-link" aria-label="{{ $itemTitle }}"></a>
+                {{- end -}}
+                {{- $displayImage := (index $item "displayImage") | default (index $item "image") -}}
+                {{- if and (eq $sectionId "home-product-categories") (lt $itemIndex (len $categoryOverrides)) -}}
+                  {{- $catOverride := index $categoryOverrides $itemIndex -}}
+                  {{- if $catOverride -}}{{- $displayImage = $catOverride -}}{{- end -}}
+                {{- end -}}
+                {{- $catEditAttr := "" -}}
+                {{- if and (eq $sectionId "home-product-categories") (lt $itemIndex 6) -}}
+                  {{- $catEditAttr = printf " data-edit-key=\"category%d\" data-edit-file=\"data/visuals_home.json\"" (add $itemIndex 1) -}}
+                {{- end -}}
+                {{ if $displayImage }}
+                  {{- /* Card slots are 30vw wide (~430 CSS px at the 1440 shell), so
+                         the widest useful candidate is ~860 for a 2x display. Letting
+                         the shared ladder run to 2000 rendered every card at 1600 and
+                         2000 as well — files nobody requests, and the homepage build
+                         carries eleven of these cards. */ -}}
+                  {{- $cardAlt := index $item "displayImageAlt" | default (index $item "imageAlt") | default (index $item "title") -}}
+                  {{- if eq $type "application-spaces" -}}{{- $cardAlt = "" -}}{{- end -}}
+                  {{- /* Home category tiles use transparent door cutouts (.webp): the
+                         fallback has to be PNG too or non-WebP browsers get a JPEG
+                         with the baked cream mount flattened back behind the door. */ -}}
+                  {{- $cardFallback := "jpg" -}}
+                  {{- if and (eq $sectionId "home-product-categories") (hasSuffix $displayImage ".webp") -}}{{- $cardFallback = "png" -}}{{- end -}}
+                  {{- $cardImg := partial "img.html" (dict "src" $displayImage "alt" $cardAlt "sizes" "(min-width: 900px) 30vw, 90vw" "ratio" (partial "card-ratio.html" (dict "path" $displayImage)) "maxWidth" 800 "fallbackFormat" $cardFallback) -}}
+                  <div class="json-card-media">{{ with $catEditAttr }}<div{{ . | safeHTMLAttr }}>{{ $cardImg }}</div>{{ else }}{{ $cardImg }}{{ end }}</div>
+                {{ else if (index $item "image") }}
+                  <div class="json-faux-media"><span>{{ index $item "title" }}</span></div>
+                {{ end }}
+                <div class="json-card-body">
+                  {{ if $isProcess }}<div class="json-step-number">{{ index $item "step" }}</div>{{ end }}
+                  {{- /* The family name is the answer to the visitor's first question
+                         ("interior or barn?"), so it belongs on the tile rather than
+                         in a separate filter the visitor has to find. It is drawn
+                         only on the first tile of each family: the categories are
+                         ordered family-first, so a label per tile would stamp the
+                         same word six times down the grid and read as noise. One
+                         label opens each run instead.
+
+                         Only the derived category mosaic carries the field; the
+                         data-file cards leave it empty and nothing is drawn. */ -}}
+                  {{- if eq $sectionId "home-product-categories" -}}
+                    {{- $thisFamily := index $item "familyTitle" | default "" -}}
+                    {{- $prevFamily := "" -}}
+                    {{- if gt $itemIndex 0 -}}
+                      {{- with index $sectionItems (sub $itemIndex 1) -}}{{- $prevFamily = index . "familyTitle" | default "" -}}{{- end -}}
+                    {{- end -}}
+                    {{- if $thisFamily -}}
+                      <span class="json-card-kicker">{{ if ne $thisFamily $prevFamily }}{{ $thisFamily }}{{ end }}</span>
+                    {{- end -}}
+                  {{- end -}}
+                  {{- /* Every item in the data file already names an icon
+                         (shield-check, sparkles, wrench, truck …) and nothing
+                         ever drew it, so a section authored as an "icon strip"
+                         published bare words in boxes. The icon restates the
+                         card's own title, so it adds no claim; it is decorative
+                         (aria-hidden inside the partial) and an unknown name
+                         draws nothing at all. Process steps keep their number
+                         instead — two marks on one card compete. */ -}}
+                  {{- if and (not $isProcess) (not $imageOnlyCard) -}}
+                    {{- with index $item "icon" -}}
+                      {{- with partial "icon.html" (dict "name" . "size" 22 "class" "json-card-icon") -}}
+                        <span class="json-card-icon-wrap">{{ . }}</span>
+                      {{- end -}}
+                    {{- end -}}
+                  {{- end -}}
+                  <h3>{{ index $item "title" }}</h3>
+                  {{ if $isContactCards }}{{ with partial "clean-contact.html" (index $item "content") }}{{ if and (eq (lower (index $item "title" | default "")) "email") (in . "@") }}<p><a href="mailto:{{ . }}">{{ . }}</a></p>{{ else }}<p>{{ . }}</p>{{ end }}{{ end }}{{ end }}
+                  {{ if not $imageOnlyCard }}{{ with (partial "claim.html" (dict "text" (partial "clean-copy.html" (dict "text" (index $item "description"))))) }}<p>{{ . }}</p>{{ else }}{{ with (partial "claim.html" (dict "text" (partial "clean-copy.html" (dict "text" (index $item "body"))))) }}<p>{{ . }}</p>{{ end }}{{ end }}{{ end }}
+                  {{ if not $imageOnlyCard }}{{ with (index $item "buttons") }}
+                    <div class="json-card-actions">
+                      {{ range . }}
+                        {{- $button := . -}}
+                        {{- $variant := (index $button "variant") | default "" -}}
+                        {{- $buttonLabel := index $button "label" | default "" -}}
+                        {{- $buttonUrl := index $button "url" | default "" -}}
+                        {{- if eq $type "category-cards" -}}
+                          {{- if eq (lower $buttonLabel) "reset" -}}
+                            {{- $buttonUrl = "/products/" -}}
+                          {{- else if or (not $buttonUrl) (eq $buttonUrl "/contact/") -}}
+                            {{- $buttonUrl = printf "/products/?category=%s#product-grid" $itemCategory -}}
+                          {{- end -}}
+                        {{- end -}}
+                        {{- /* Same rule as the section-level buttons: a card's
+                               "View Details" pointing at a page this build did
+                               not emit is dropped rather than left to 404. */ -}}
+                        {{- $buttonUrl = partial "button-url.html" (dict "url" $buttonUrl "label" $buttonLabel "currentPath" $currentPath "samePageAnchor" $formAnchor) -}}
+                        {{- with $buttonUrl }}
+                        <a class="button {{ if in $variant "primary" }}primary{{ else if in $variant "outline" }}outline{{ else }}secondary{{ if in $variant "dark" }} dark{{ end }}{{ end }}" href="{{ . }}">{{ $buttonLabel }}</a>
+                        {{- end }}
+                      {{ end }}
+                    </div>
+                  {{ end }}{{ end }}
+                </div>
+              </article>
+            {{ end }}
+          </div>
+          {{- /* The ?category= deep link used to be applied by an inline script
+                 here AND again by assets/js/filter.js. The inline copy ran
+                 first, hid the cards, and left the filter bar's aria-pressed
+                 state and the "no products match" message untouched, so a
+                 visitor arriving from a category card saw a filtered grid with
+                 the "All" pill still pressed. filter.js does all of it in one
+                 place; this block is gone. */ -}}
+        {{ end }}
+
+        {{- /* Only media entries with an actual source are rendered. Entries
+               that merely describe a missing slot (e.g. type: certificate-images,
+               count: 4) used to produce an empty .json-grid — an invisible box
+               with its grid gap still reserving layout space. */ -}}
+        {{- $realMedia := slice -}}
+        {{- range ($section.media | default (slice)) -}}
+          {{- $msrc := "" -}}
+          {{- if reflect.IsMap . -}}{{- $msrc = index . "displaySrc" | default (index . "src") | default "" -}}{{- else -}}{{- $msrc = . -}}{{- end -}}
+          {{- /* A media entry typed "background-image" describes the photo the
+                 section paints behind itself; it is not a card in the grid.
+                 Rendering it as one put a single 456px image inside a 3-column
+                 grid on /support/, leaving two thirds of the row empty. */ -}}
+          {{- $misBg := and (reflect.IsMap .) (eq (index . "type" | default "") "background-image") -}}
+          {{- if and $msrc (not $misBg) (ne (printf "%v" $msrc) "") -}}{{- $realMedia = $realMedia | append . -}}{{- end -}}
+        {{- end -}}
+        {{- /* A section that already paints its own photo across the full width
+               (has-bg-image) does not also need that photo repeated inside the
+               grid. On the CTA bands both copies came from the same demo file:
+               the band painted it as a background AND printed it as a
+               1440x1080 card below, which made /case-studies/ 1612px tall for a
+               section whose entire content is one sentence and one button. */ -}}
+        {{ with (and (not $section.layout.backgroundDisplayExists) $realMedia) }}
+          {{- /* These cards are photos, not text columns. The section's authored
+                 --columns describes its text grid, and reusing it here put a
+                 single photo inside a three-track row (456px of picture, 984px
+                 of nothing) on /support/. A media row sizes itself to how many
+                 photos it actually has. */ -}}
+          {{- /* Some sections hold the same photo twice: once as the card's
+                 displayImage and once as a media entry (scenario-application
+                 does exactly this). Printing both repeated the picture in one
+                 screenful, so a media row whose photos the cards already show is
+                 dropped. Compared by file path, not by slide, because the
+                 dedupe must not hide a genuinely different photo. */ -}}
+          {{- $cardSrcs := slice -}}
+          {{- range $section.items -}}
+            {{- with (index . "displayImage") | default (index . "image") -}}
+              {{- $cardSrcs = $cardSrcs | append (printf "%v" .) -}}
+            {{- end -}}
+          {{- end -}}
+          {{- $mediaSrcs := slice -}}
+          {{- range . -}}
+            {{- with (index . "displaySrc") | default (index . "src") -}}
+              {{- $mediaSrcs = $mediaSrcs | append (printf "%v" .) -}}
+            {{- end -}}
+          {{- end -}}
+          {{- $mediaIsRedundant := and (gt (len $mediaSrcs) 0) (not (gt (len (complement $cardSrcs $mediaSrcs)) 0)) -}}
+          {{- if not $mediaIsRedundant }}
+          <div class="json-grid json-grid-media" style="--columns: {{ if gt (len .) 3 }}3{{ else }}{{ len . }}{{ end }}">
+{{- /* The `sizes` hint has to follow the column count, or the browser picks a candidate for a slot that is not there. This grid is 1-3 columns depending on how many media items the section has, but every img.html call inside it declared `30vw` — the width of a THREE-up card. On /contact/ the section is `--columns:1`, so the slot is the full 1200px container while `sizes` promised 432px: the browser chose the 480w rendition and the page painted a 432x324 file into a 1200x900 box, a 3.7x upscale. It reads as a blurry photograph, which is exactly what it was. */ -}}
+{{- $mediaSizes := "(min-width: 900px) 30vw, 90vw" -}}
+{{- if eq (len .) 1 -}}{{- $mediaSizes = "(min-width: 900px) 100vw, 92vw" -}}{{- else if eq (len .) 2 -}}{{- $mediaSizes = "(min-width: 900px) 48vw, 92vw" -}}{{- end -}}
+            {{ range first 6 . }}
+              {{- $media := . -}}
+              {{- $displaySrc := (index $media "displaySrc") | default (index $media "src") -}}
+              {{ if $displaySrc }}
+                <div class="json-media">
+                  {{ partial "img.html" (dict "src" $displaySrc "alt" (index $media "alt" | default (index $media "label") | default "Design visual") "sizes" $mediaSizes "ratio" (partial "card-ratio.html" (dict "path" $displaySrc))) }}
+                </div>
+              {{ end }}
+            {{ end }}
+          </div>
+          {{- end }}
+        {{ end }}
+
+        {{- /* A finish may carry its colour as a trailing "#rrggbb" token, the
+               same convention `spec-and-finishes` uses. When it does, draw a
+               swatch; when it does not, keep the plain text chip. A finish
+               without an owner-approved colour must never invent one, so the
+               two forms coexist in one row — this is what lets the six names on
+               the home page stay honest if only some of them get a colour. */ -}}
+        {{ with $section.finishes }}
+          {{- $hasColour := false -}}
+          {{- range . -}}
+            {{- $tokens := split . " " -}}
+            {{- if findRE `^#[0-9A-Fa-f]{3,6}$` (index $tokens (sub (len $tokens) 1)) 1 -}}
+              {{- $hasColour = true -}}
+            {{- end -}}
+          {{- end -}}
+          <div class="{{ if $hasColour }}json-finish-swatches{{ else }}json-chip-row{{ end }}">
+            {{ range . }}
+              {{- $tokens := split . " " -}}
+              {{- $last := index $tokens (sub (len $tokens) 1) -}}
+              {{- $hex := findRE `^#[0-9A-Fa-f]{3,6}$` $last 1 -}}
+              {{- if $hex -}}
+                {{- $name := delimit (first (sub (len $tokens) 1) $tokens) " " -}}
+                <div class="json-swatch">
+                  <span class="json-swatch-chip" style="background:{{ index $hex 0 }}"></span>
+                  <span class="json-swatch-label">{{ $name }}</span>
+                </div>
+              {{- else -}}
+                <span class="json-chip">{{ . }}</span>
+              {{- end -}}
+            {{ end }}
+          </div>
+        {{ end }}
+
+        {{- /* The form band renders the benefit chips beside the fields, so a
+               second copy above the form printed the same four chips twice on
+               /products/ ("Factory direct supply", "Custom sizes & finishes",
+               … appeared as two consecutive rows). */ -}}
+        {{ if not $isForm }}
+          {{- /* A benefit chip is a claim about the business like any other:
+                 "Fast response within 24 hours" promises something nobody has
+                 measured. Filtering here keeps the unverified one off the page
+                 instead of publishing it as a fact. */ -}}
+          {{- $benefits := slice -}}
+          {{- range ($section.benefits | default (slice)) -}}
+            {{- with partial "claim.html" (dict "text" .) -}}{{- $benefits = $benefits | append . -}}{{- end -}}
+          {{- end -}}
+          {{ with $benefits }}
+            <div class="json-benefit-list">
+              {{ range . }}<span class="json-benefit">{{ . }}</span>{{ end }}
+            </div>
+          {{ end }}
+        {{ end }}
+
+        {{- /* Statistics are only rendered when their value is approved. The
+               factory section in data/page_modules.yaml carries 15+ / 20,000㎡ /
+               200+ / 40+ marked as 示例数据 (sample data) in its own
+               factsNeedVerification note, so they are filtered here rather than
+               published as real company figures. */ -}}
+        {{- $approvedStats := slice -}}
+        {{- range ($section.stats | default (slice)) -}}
+          {{- $value := partial "claim.html" (dict "text" (index . "value") "kind" "stat") -}}
+          {{- if $value -}}{{- $approvedStats = $approvedStats | append (dict "value" $value "label" (index . "label")) -}}{{- end -}}
+        {{- end -}}
+        {{ with $approvedStats }}
+          <div class="json-grid">
+            {{ range . }}
+              <div class="json-chip"><strong>{{ .value }}</strong><br>{{ .label }}</div>
+            {{ end }}
+          </div>
+        {{ end }}
+
+        {{ if $isForm }}{{ $pageRef.Store.Set "hasForm" true }}
+          <div class="json-form-grid">
+            {{- /* The left column holds the approved benefit chips. When the
+                   section has no benefits to show, this printed an empty <div>,
+                   which still claimed its grid track: the form sat in a 570px
+                   right-hand column next to 846px of nothing on /contact/ and
+                   /support/. The column is only emitted when it has content, so
+                   the form can take the full width instead. */ -}}
+            {{- $formBenefits := slice -}}
+            {{- range ($section.benefits | default (slice)) -}}
+              {{- with partial "claim.html" (dict "text" .) -}}{{- $formBenefits = $formBenefits | append . -}}{{- end -}}
+            {{- end -}}
+            {{- with $formBenefits }}
+            <div class="json-form-benefits">
+              <div class="json-benefit-list">
+                {{ range . }}<span class="json-benefit">{{ . }}</span>{{ end }}
+              </div>
+            </div>
+            {{- end }}
+            {{- /* The previous markup used method="get", which put every answer
+                   into the URL (and into referrer headers, and into history).
+                   The endpoint is a Cloudflare Pages Function that must be
+                   implemented before launch — see the plan's nextPlans. */ -}}
+            {{- /* Field names are mapped to the endpoint's contract explicitly.
+                   Deriving them from the visible label produced names like
+                   "full-name" and "phone--whatsapp", which the handler does not
+                   read — every submission would have arrived empty. */ -}}
+            {{- $nameMap := dict
+              "Full Name" "name"
+              "Your Name" "name"
+              "Company Name" "company"
+              "Email Address" "email"
+              "Your Email" "email"
+              "Phone / WhatsApp" "phone"
+              "Country / Region" "country"
+              "Project Type" "inquiry_type"
+              "Inquiry Type" "inquiry_type"
+              "Requirement Message" "message"
+              "Message" "message"
+            -}}
+            {{- $autocomplete := dict
+              "name" "name"
+              "company" "organization"
+              "email" "email"
+              "phone" "tel"
+            -}}
+            {{- $selectOptions := dict
+              "country" (slice "United States" "Canada" "United Kingdom" "Germany" "France" "Italy" "Spain" "Netherlands" "United Arab Emirates" "Saudi Arabia" "Australia" "Japan" "South Korea" "Singapore" "Other")
+              "inquiry_type" (slice "Product inquiry" "Project quotation" "Custom order" "Dealer / distribution" "Technical support" "Other")
+            -}}
+            <form class="json-form" action="/api/inquiry" method="post" data-inquiry-form>
+              <div class="form-status" data-form-status role="status" aria-live="polite"></div>
+              {{ range $section.form.fields }}
+                {{- $field := . -}}
+                {{- $label := index $field "label" -}}
+                {{- $name := index $nameMap $label | default (anchorize $label) -}}
+                {{- /* A "Captcha" field collected text the endpoint never reads:
+                       there is no captcha verification, only a hidden honeypot
+                       input below. Asking a visitor to type a code that is then
+                       discarded is worse than not asking, so the field is
+                       dropped rather than silently ignored. */ -}}
+                {{- $name = cond (eq $name "captcha") "" $name -}}
+                {{- if $name -}}
+                {{- $required := index $field "required" | default false -}}
+                {{- /* The endpoint rejects a submission without a name, a valid
+                       email and a message (422 with `fields`). The design export
+                       marked every field optional, so a visitor could fill in
+                       the form, submit, and be told their input was invalid. The
+                       three fields the endpoint needs are marked required here,
+                       so the browser refuses the submission before it is sent. */ -}}
+                {{- if in (slice "name" "email" "message") $name -}}{{- $required = true -}}{{- end -}}
+                {{- $placeholder := index $field "placeholder" | default "" -}}
+                {{- $auto := index $autocomplete $name | default "off" -}}
+                {{- $type := index $field "type" | default "text" -}}
+                {{- /* A message field rendered as a one-line input is unusable
+                       for anything longer than a sentence; the design export
+                       typed every field "text". */ -}}
+                {{- if eq $name "message" -}}{{- $type = "textarea" -}}{{- end -}}
+                {{- /* Semantic input types: a text input for an address gives
+                       mobile users the wrong keyboard and skips the browser's
+                       built-in format check. */ -}}
+                {{- if eq $name "email" -}}{{- $type = "email" -}}{{- end -}}
+                {{- if eq $name "phone" -}}{{- $type = "tel" -}}{{- end -}}
+                {{- /* Country and inquiry type have a known option list; a free
+                       text box invites spellings the sales team has to
+                       normalise by hand. The design export typed them "text". */ -}}
+                {{- if and (index $selectOptions $name) (eq $type "text") -}}{{- $type = "select" -}}{{- end -}}
+                {{- /* A placeholder identical to the label prints the same words
+                       twice — /contact/ showed "Country / Region" above a select
+                       whose empty option also read "Country / Region". Applies
+                       to selects only: on a text input "Select…" would be a lie
+                       about what to type. */ -}}
+                {{- if and (eq $type "select") (eq $placeholder $label) -}}{{- $placeholder = "Select…" -}}{{- end -}}
+                {{- /* The data asks for "Upload File" and promises "PDF, DOC,
+                       DWG, JPG (Max 10MB)". /api/upload can now store those
+                       bytes, but only when an R2 binding is present — which is a
+                       deploy-time fact Hugo cannot see. So the server renders the
+                       honest no-JS state (a text field for a link) and
+                       assets/js/upload.js swaps in the dropzone after asking
+                       /api/upload what it can accept. The label follows the same
+                       rule: it says "Attachment link" until the page knows it
+                       really can upload. The authored label travels in
+                       data-upload-label so the script can restore it verbatim
+                       instead of guessing from the rendered text. */ -}}
+                {{- $uploadLabel := $label -}}
+                {{- if eq $type "file" -}}
+                  {{- if findRE `(?i)upload|file` $label -}}{{- $label = "Attachment link" -}}{{- end -}}
+                {{- end -}}
+                {{- /* Every field is wrapped in .json-form-field: it is the grid
+                       child, the positioning context for the floating label, and
+                       the node the validation script marks. Keeping the real
+                       <label for> and the .json-form-label caption inside it is
+                       load-bearing — assets/js/select.js reads the caption text
+                       to build its "Please choose …" message, so the caption may
+                       be moved and scaled but never replaced. */ -}}
+                {{- if eq $type "textarea" }}
+                  <div class="json-form-field" data-field>
+                  <label for="f-{{ $name }}"><span class="json-form-label">{{ $label }}{{ if $required }} <span class="json-form-required" aria-hidden="true">*</span>{{ end }}</span>
+                    <textarea id="f-{{ $name }}" name="{{ $name }}" rows="5" placeholder=" "{{ if $required }} required{{ end }}></textarea>
+                  </label>
+                  <span class="json-form-error" id="f-{{ $name }}-error" data-field-error role="alert"></span>
+                  </div>
+                {{ else if eq $type "select" }}{{ $pageRef.Store.Set "hasSelect" true }}
+                  {{- /* data-float="off" is the NO-SCRIPT state only: a native
+                         <select> paints its own "Select…" text inside the box,
+                         so the caption has to stack above it or the two would
+                         overlap. assets/js/select.js deletes this attribute
+                         once it has built the combobox, because the enhanced
+                         trigger can then show the caption in-box like every
+                         text field — which is what makes this row align. */ -}}
+                  <div class="json-form-field" data-field data-float="off">
+                  <label for="f-{{ $name }}"><span class="json-form-label">{{ $label }}{{ if $required }} <span class="json-form-required" aria-hidden="true">*</span>{{ end }}</span>
+                    <select id="f-{{ $name }}" name="{{ $name }}"{{ if $required }} required{{ end }}>
+                      <option value="">{{ $placeholder }}</option>
+                      {{ range (index $selectOptions $name | default (slice)) }}
+                        <option value="{{ . }}">{{ . }}</option>
+                      {{ end }}
+                    </select>
+                  </label>
+                  <span class="json-form-error" id="f-{{ $name }}-error" data-field-error role="alert"></span>
+                  </div>
+                {{ else if eq $type "file" }}{{ $pageRef.Store.Set "hasUpload" true }}
+                  {{- /* Server-rendered state: a link field, because the static
+                         build cannot know whether uploads are enabled. <div
+                         data-upload> is the hook assets/js/upload.js upgrades in
+                         place; it is empty here so a no-JS visitor sees exactly
+                         one field and no promised dropzone. */ -}}
+                  {{- /* data-float="off": assets/js/upload.js lifts the caption out
+                         of the <label> and inserts its own dropzone, so there is
+                         no field box left for a floating label to sit inside. */ -}}
+                  <div class="json-form-field" data-field data-float="off">
+                  <div class="json-form-file" data-upload data-upload-label="{{ $uploadLabel }}">
+                    <label for="f-{{ $name }}"><span class="json-form-label">{{ $label }}</span>
+                      <input id="f-{{ $name }}" name="attachment_note" type="text" placeholder="{{ $placeholder | default "Paste a download link, or mention the files in your message" }}" autocomplete="off">
+                    </label>
+                  </div>
+                  <span class="json-form-error" id="f-{{ $name }}-error" data-field-error role="alert"></span>
+                  </div>
+                {{ else }}
+                  <div class="json-form-field" data-field>
+                  <label for="f-{{ $name }}"><span class="json-form-label">{{ $label }}{{ if $required }} <span class="json-form-required" aria-hidden="true">*</span>{{ end }}</span>
+                    <input id="f-{{ $name }}" name="{{ $name }}" type="{{ $type }}" placeholder=" " autocomplete="{{ $auto }}"{{ if $required }} required{{ end }}>
+                  </label>
+                  <span class="json-form-error" id="f-{{ $name }}-error" data-field-error role="alert"></span>
+                  </div>
+                {{ end }}
+                {{- end }}
+              {{ end }}
+              {{- /* Honeypot: bots fill every field, people never see this one. */ -}}
+              <div class="hp-field" aria-hidden="true">
+                <label for="f-company-website">Company website</label>
+                <input id="f-company-website" name="company_website" type="text" tabindex="-1" autocomplete="off">
+              </div>
+              <button class="button primary" type="submit">{{ $section.form.submitLabel | default "Submit" }}</button>
+              {{ with $section.form.privacyNote }}<small>{{ . }}</small>{{ end }}
+            </form>
+          </div>
+        {{ end }}
+
+        {{ if and (not $isForm) (eq (len $sectionItems) 0) (gt (len ($section.buttons | default (slice))) 0) }}
+          <div class="json-button-row">
+            {{ range $section.buttons }}
+              {{- $button := . -}}
+              {{- $variant := (index $button "variant") | default "" -}}
+              {{- $buttonLabel := index $button "label" | default "" -}}
+              {{- $buttonUrl := index $button "url" | default "" -}}
+              {{- if and (eq $sectionId "product-filter-bar") (eq (lower $buttonLabel) "reset") -}}
+                {{- $buttonUrl = "/products/" -}}
+              {{- end -}}
+              {{- $buttonUrl = partial "button-url.html" (dict "url" $buttonUrl "label" $buttonLabel "currentPath" $currentPath "samePageAnchor" $formAnchor) -}}
+              {{- with $buttonUrl }}<a class="button {{ if in $variant "primary" }}primary{{ else if in $variant "outline" }}outline{{ else }}secondary{{ if in $variant "dark" }} dark{{ end }}{{ end }}" href="{{ . }}">{{ $buttonLabel }}</a>{{ end }}
+            {{ end }}
+          </div>
+        {{ end }}
+      {{ end }}
+
+    </div>
+  </section>
+{{- else -}}
+  <section class="json-module is-hero">
+    <div class="json-module-inner">
+      <h1 class="json-title">{{ .Page.Title }}</h1>
+      {{ with (partial "claim.html" (dict "text" .Page.Params.description)) }}<p class="json-body">{{ . }}</p>{{ end }}
+    </div>
+  </section>
+{{- end -}}

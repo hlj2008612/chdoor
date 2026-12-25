@@ -1,0 +1,27 @@
+{{- /*
+  Returns the text only when it is not a known-unverified claim.
+
+  Params:
+    text   the string to check
+    kind   "claim" (default) or "stat"
+
+  Returns "" when the text matches an entry in data/unverified_claims.yaml, so
+  the caller omits it. Returns the text unchanged otherwise.
+
+  This never rewrites a sentence. If a claim is not approved, the page says
+  less — it does not say something else that nobody checked.
+*/ -}}
+{{- $text := .text | default "" -}}
+{{- $kind := .kind | default "claim" -}}
+{{- $out := $text -}}
+{{- if $text -}}
+  {{- $probe := lower $text -}}
+  {{- $claims := slice -}}
+  {{- with hugo.Data.unverified_claims -}}
+    {{- if eq $kind "stat" -}}{{- $claims = .statValues | default (slice) -}}{{- else -}}{{- $claims = .claims | default (slice) -}}{{- end -}}
+  {{- end -}}
+  {{- range $claims -}}
+    {{- if in $probe (lower (string .)) }}{{ $out = "" }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

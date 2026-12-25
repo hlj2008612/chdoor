@@ -1,0 +1,455 @@
+/* ============================================================================
+   europe-v2.css — 欧洲编辑部式视觉层 · 第二版（2026-12-09）
+   ============================================================================
+
+   接在 europe.css 之后，同样只往同名 cascade layer 追加规则。
+   v1 解决的是「语气」：去掉金色、去掉圆角、线代替框、标题两栏化。
+   但 v1 之后整页仍然是「同一套卡片重复九遍」的节奏 —— 每一段都是
+   左标题 + 右导语 + 等宽网格。这一版解决的是**版式**：
+
+     1. 衬线体进场。这一档欧洲品牌的展示页（Rimadesio、Lualdi、Garofoli）
+        正文用无衬线，但「标题与编辑性文字」用衬线或高对比古董体。
+        v1 全站只有 Instrument Sans，读起来像 SaaS 后台。这里给标题
+        单独引入 Instrument Serif（已随仓库自托管，无第三方请求）。
+     2. 网格不再是等分的。分类、产品、场景三段各自有独立的栏宽比例，
+        画面上出现「大图 / 小图 / 留白」的错落，而不是九宫格。
+     3. 图与字的比例归位。产品卡改成 4:5 竖幅，名称压在图下与图之间，
+        卡片高度靠图片定，不靠内边距堆。
+     4. 表单段把「一整块通栏」拆成左文案右表单的两栏，提交按钮回归
+        有边界的实心块 —— 它是一段流程的终点，不该看起来像一段正文。
+     5. 段与段之间加一道极细的分隔线，形成「翻页」的呼吸；
+        但 is-continued 的段不加，避免把连续叙事切断。
+   ========================================================================== */
+
+/* 衬线体在层外声明：字体声明一旦进层，层顺序会参与字体匹配的比较，
+   而字体匹配不看层。放在最前面、层外，任何 font-family 都能用到它。 */
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrument-serif-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@layer tokens {
+  :root {
+    /* 编辑性字体：只给「标题 / 序号 / 引文 / 品牌行」用。
+       正文一律不动，仍是 Instrument Sans —— 衬线正文在屏幕上读不快，
+       而这一档品牌的做法也是「衬线做标题、无衬线做信息」。 */
+    --font-editorial: "Instrument Serif", "Iowan Old Style", "Palatino Linotype",
+      Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+
+    /* v1 的 display 上限 56px 是按「无衬线小标题」定的。衬线在同样字号下
+       视觉重量更轻，可以再放一档；这里只用于 hero 与页面主标题。 */
+    --type-editorial: clamp(2.5rem, 1.7rem + 3.4vw, 5rem);
+
+    /* 段与段之间的分隔线：比 --line 再淡一点，它只是页码，不是框。 */
+    --rule: rgba(20, 23, 26, 0.08);
+  }
+
+  .json-module[data-surface="dark"] {
+    --rule: rgba(255, 255, 255, 0.12);
+  }
+}
+
+@layer base {
+  /* 标题类元素统一换字体。site.css 把 font-family 写在具体选择器上，
+     所以这里必须点名同名选择器，靠同层后写者胜覆盖。 */
+  h1,
+  h2 {
+    font-family: var(--font-editorial);
+    font-weight: 400;
+  }
+}
+
+@layer components {
+  /* ==========================================================================
+     0. 字体接管：所有 .json-title 换成衬线
+     ========================================================================== */
+
+  /* 必须写在 components 层，不能写在 base 层。
+     site.css:2422 的 `.json-title { font-family: var(--font-display) }`
+     同样在 components 层 —— 层顺序是 base < components，
+     写在 base 里会被它盖掉，只有「同层 + 后写」才能赢。
+
+     最初的写法只覆盖了 `.json-section-head > .json-title` 和 hero，
+     于是这两处漏掉：
+       · #home-scenario-application 的 "Door Applications"（在 .json-scenario-copy 里）
+       · 页脚 CTA 的 "Send your door specifications"（在 .footer-cta-copy 里）
+     两处都是整页里唯二还留在无衬线里的标题，混排非常刺眼。 */
+  .json-title {
+    font-family: var(--font-editorial);
+  }
+
+  /* ==========================================================================
+     1. 主标题与版块头：衬线 + 更紧的栏宽
+     ========================================================================== */
+
+  /* hero 标题是整页第一口气。衬线体在 80px 上下的字距必须收紧，
+     否则字与字之间会散开成一行字母。 */
+  .json-module.is-hero .json-title {
+    font-family: var(--font-editorial);
+    font-size: clamp(2.5rem, 1.6rem + 4vw, 5.25rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 0.98;
+  }
+
+  /* 版块标题：字号回到「和 hero 同一套字体」，但压到 40–56px。
+     衬线标题的一个副作用是它有衬线外扩，视觉上比同字号无衬线宽，
+     所以栏宽从 6fr 收到 5fr，标题不再顶到右栏的分界线上。 */
+  .json-section-head {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  .json-section-head > .json-title {
+    font-family: var(--font-editorial);
+    font-size: clamp(1.75rem, 1.25rem + 1.85vw, 3rem);
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    line-height: 1.04;
+  }
+
+  /* 导语的首字不再是行首的一个普通字母 —— 这一段是「正文」，
+     保持无衬线，只把行高与栏宽（58ch）压出杂志栏目感。 */
+  .json-section-head > .json-body {
+    max-width: 58ch;
+    font-size: var(--type-body);
+  }
+
+  /* ==========================================================================
+     2. 段间分隔：一条几乎看不见的线，代替「大段留白硬切」
+     ========================================================================== */
+
+  .json-module + .json-module {
+    border-top: 1px solid var(--rule);
+  }
+
+  /* 满幅压图段自己就是一张画面，上面再加线等于给画框描边。 */
+  .json-module.has-bg-image + .json-module,
+  .json-module.is-full-bleed + .json-module,
+  .json-module.is-continued {
+    border-top: 0;
+  }
+
+  /* ==========================================================================
+     3. 分类：三列竖幅 + 序号当版式元素
+     ========================================================================== */
+
+  /* v1 的分类卡是 3/4 满幅压字，两行下来 1354px 高，图上只有一行名字，
+     读起来是「一次六张海报」。这一版改成 4:5 并让序号独立成行：
+     图片短一截，序号与名称在图下方而不是压在图上 —— 名字离开图片，
+     整段才像一份目录（index），而不是六张宣传图。 */
+  .module-category-mosaic .json-card-media {
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+  }
+
+  /* 图片自身带 inline 的 aspect-ratio（来自图片真实比例），
+     必须压掉，否则它会顶开容器、4:5 失效。
+     这里用 `position: absolute; inset: 0` 而不是 `height: 100%`：
+     图片外面还包着一层 `<picture>`，如果给 img 写百分比高度，
+     它要相对 picture 的高度求解，而 picture 的高度又是被 img 撑出来的 ——
+     百分比在「父高未知」时会退化成 auto，再叠上被压掉的 aspect-ratio，
+     结果就是 img 高度 0（新品段与产品特性段实测就是 222x0、586x0，
+     卡片里留一块空灰框）。绝对定位不受这条链条影响。 */
+  .module-category-mosaic .json-card-media,
+  .module-feature-showcase .json-card-media,
+  .module-new-product-launch .json-card-media,
+  .module-product-grid .json-card-media,
+  .module-card-grid .json-card-media {
+    position: relative;
+  }
+
+  .module-category-mosaic .json-card-media img,
+  .module-feature-showcase .json-card-media img,
+  .module-new-product-launch .json-card-media img,
+  .module-product-grid .json-card-media img,
+  .module-card-grid .json-card-media img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    aspect-ratio: auto !important;
+  }
+
+  /* 压在图上的那一层渐变不再需要 —— 名称已经移到图下。 */
+  .module-category-mosaic .json-card-media::after {
+    display: none;
+  }
+
+  .module-category-mosaic .json-card-body {
+    position: static;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    column-gap: 14px;
+    padding: 14px 0 18px;
+    border-bottom: 1px solid var(--line);
+    pointer-events: auto;
+  }
+
+  /* 序号用衬线斜体：它同时是「这是第几项」和一处版式节奏。
+     数字用 tabular 对齐，六个序号才能在同一列上站齐。 */
+  .module-category-mosaic .json-card-body::before {
+    content: counter(cat, decimal-leading-zero);
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-editorial);
+    font-style: italic;
+    font-size: 0.9375rem;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .module-category-mosaic .json-card-body h3 {
+    color: var(--ink);
+    font-family: var(--font-editorial);
+    font-size: clamp(1.0625rem, 1rem + 0.34vw, 1.375rem);
+    font-weight: 400;
+    letter-spacing: -0.005em;
+  }
+
+  /* 悬停时序号走到墨色、卡片底边加深 —— 只动颜色，不动位置。 */
+  .module-category-mosaic .json-card:hover .json-card-body::before {
+    color: var(--ink);
+  }
+
+  .module-category-mosaic .json-card:hover .json-card-body {
+    border-bottom-color: var(--line-strong);
+  }
+
+  /* ==========================================================================
+     4. 产品 / 新品 / 场景卡：竖幅 4:5，名称在图上
+     ========================================================================== */
+
+  /* 产品这一档的图片本来就是竖幅门照（1330x1773）。旧版把卡强制成 1448/1086
+     的横幅，门被裁成一条 —— 这里按图片的原生竖幅给容器定比例。
+     （4:5 容器与图片绝对定位已在上节统一给出，这里只补底色。）
+     未加载时的底色用 --soft-2 而不是 --soft：浅灰比米白更接近纸张，
+     出现在版面上时不像一块没画完的留白。 */
+  .module-feature-showcase .json-card-media,
+  .module-new-product-launch .json-card-media,
+  .module-product-grid .json-card-media,
+  .module-card-grid .json-card-media {
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background: var(--soft-2);
+  }
+
+  /* 卡片正文：名称用小号衬线 + 一条底线，像书页目录条目。 */
+  .json-card-body h3 {
+    font-family: var(--font-editorial);
+    font-size: clamp(1rem, 0.96rem + 0.25vw, 1.1875rem);
+    letter-spacing: 0;
+  }
+
+  /* ==========================================================================
+     5. 材质工艺带（finish decor）：让色板成为版式主角
+     ========================================================================== */
+
+  /* 这一段是唯一一段用真实背景图的深色带，但 v1 的 scrim 压到 0.82，
+     图完全看不见、退化成一块纯色。这里把 scrim 收到 0.28–0.72，
+     只保证右侧文字可读，左侧画面留给图片。
+
+     选择器必须写成 `.json-module.module-finish-decor.has-bg-image:not(.is-hero)`
+     这一段四个类 —— site.css:2123 用的就是这个特异度，v1 的 europe.css:341
+     少了一个 `.json-module`，其实一直没盖过 site.css。 */
+  .json-module.module-finish-decor.has-bg-image:not(.is-hero) {
+    background-image:
+      linear-gradient(
+        100deg,
+        rgba(18, 14, 10, 0.28) 0%,
+        rgba(18, 14, 10, 0.52) 46%,
+        rgba(18, 14, 10, 0.72) 100%
+      ),
+      var(--section-image, none);
+    background-position: center;
+    background-size: cover;
+  }
+
+  /* 色板从「一排圆点」改成「一排方形色卡 + 下方标签」。
+     方形是这一档品牌的共同选择（Rimadesio 的 finish chip 是 1:1 直角）。 */
+  .json-finish-swatches {
+    gap: clamp(10px, 1.2vw, 18px);
+  }
+
+  .json-swatch {
+    gap: 10px;
+  }
+
+  .json-swatch-chip {
+    border-radius: 0;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    height: auto;
+  }
+
+  /* ==========================================================================
+     6. 表单段：左文案 / 右表单
+     ========================================================================== */
+
+  /* 这一段原来的结构是「通栏标题 + 通栏图 + 通栏表单」，在宽屏上
+     每一行都横贯 1200px，读起来没有落点。改成：段落头占满，
+     下面左图右表单各一半；提交按钮回到一整块深色条，宽度等于表单栏。
+
+     DOM 是三个并列的 block 子元素（section-head / json-grid-media /
+     json-form-grid），所以栅格必须开在 .json-module-inner 上，
+     再让 section-head 跨两栏。直接改 .json-grid-media 的 display 只会
+     得到「图仍然是通栏」的结果 —— 图不是表单的兄弟列，它自己就是一行。 */
+  .module-inquiry-form-split > .json-module-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    column-gap: clamp(28px, 4vw, 72px);
+    row-gap: clamp(20px, 2.4vw, 36px);
+    align-items: start;
+  }
+
+  .module-inquiry-form-split > .json-module-inner > .json-section-head {
+    grid-column: 1 / -1;
+  }
+
+  /* 图与表单同在第一行的下一行起，各自占一栏，顶端对齐。
+     图片按竖幅给（这张是门厅场景，横切会把地面裁掉一半）。 */
+  .module-inquiry-form-split .json-grid.json-grid-media,
+  .module-inquiry-form-split .json-form-grid {
+    display: block;
+    margin: 0;
+  }
+
+  .module-inquiry-form-split .json-media {
+    float: none;
+    margin: 0;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+  }
+
+  .module-inquiry-form-split .json-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    aspect-ratio: auto !important;
+  }
+
+  /* 900px 以下塌回单栏：图在上、表单在下。 */
+  @media (max-width: 900px) {
+    .module-inquiry-form-split > .json-module-inner {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .module-inquiry-form-split .json-media {
+      aspect-ratio: 16 / 9;
+    }
+  }
+
+  /* 提交按钮：v1 把卡片里的 `.button` 全改成了下划线文字链，
+     这条规则顺手把表单提交按钮也变成了文字链 —— 这里按表单区域收回。
+     它是流程终点，必须看起来比输入框更「重」。 */
+  .json-form .button[type="submit"],
+  .json-form button.button.primary,
+  .json-form button[type="submit"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: var(--site-button-height, 52px);
+    margin-top: var(--space-4);
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: #ffffff;
+    font-size: 0.71875rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .json-form .button[type="submit"]:hover,
+  .json-form button.button.primary:hover {
+    background: transparent;
+    color: var(--ink);
+  }
+
+  /* ==========================================================================
+     7. 场景段：图文错位
+     ========================================================================== */
+
+  /* 场景段（scenario-application）原本是标准的「图左文右」50/50。
+     改成 7:5 并且让文字块下沉一个基线 —— 两栏顶端不再对齐，
+     这是编辑部版式和栅格版式最直观的区别。 */
+  .module-scenario-application .json-scenario-split {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: clamp(32px, 4vw, 72px);
+    align-items: start;
+  }
+
+  .module-scenario-application .json-scenario-copy {
+    padding-top: clamp(16px, 4vw, 64px);
+  }
+
+  .module-scenario-application .json-scenario-heading {
+    font-family: var(--font-editorial);
+    font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+
+  @media (max-width: 900px) {
+    .module-scenario-application .json-scenario-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .module-scenario-application .json-scenario-copy {
+      padding-top: 0;
+    }
+  }
+
+  /* ==========================================================================
+     8. 公司段：两张图不再等分
+     ========================================================================== */
+
+  .module-company-factory .json-grid.json-grid-media {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: end;
+    gap: clamp(12px, 1.6vw, 28px);
+  }
+
+  .module-company-factory .json-media:nth-child(2) {
+    margin-bottom: clamp(24px, 5vw, 80px);
+  }
+
+  @media (max-width: 900px) {
+    .module-company-factory .json-grid.json-grid-media {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .module-company-factory .json-media:nth-child(2) {
+      margin-bottom: 0;
+    }
+  }
+
+  /* ==========================================================================
+     9. 页脚品牌行
+     ========================================================================== */
+
+  .footer-json-brand strong {
+    font-family: var(--font-editorial);
+    font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem);
+    letter-spacing: -0.015em;
+  }
+}

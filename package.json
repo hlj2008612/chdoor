@@ -1,0 +1,21 @@
+{
+  "name": "idwebsite-door",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "hugo": "node scripts/hugo-0.163.3.mjs",
+    "hugo:version": "node scripts/hugo-0.163.3.mjs version",
+    "dev": "node scripts/hugo-0.163.3.mjs server",
+    "publish:preflight": "node scripts/sync-publish-state.mjs && node scripts/check-content-approval.mjs",
+    "prebuild": "npm run publish:preflight && npm run sveltia:upload-filenames",
+    "build": "node scripts/hugo-0.163.3.mjs --gc --minify --cleanDestinationDir",
+    "publish:sync": "node scripts/sync-publish-state.mjs",
+    "publish:check": "node scripts/sync-publish-state.mjs --check",
+    "check:approval": "node scripts/check-content-approval.mjs",
+    "sveltia:upload-filenames": "node scripts/check-sveltia-upload-filenames.mjs",
+    "sveltia:upload-filenames:json": "node scripts/check-sveltia-upload-filenames.mjs --json"
+  },
+  "description": "Carbon Crystal Door public Hugo frontend",
+  "homepage": "https://hlj2008612.github.io/chdoor/"
+}

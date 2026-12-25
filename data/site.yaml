@@ -1,0 +1,21 @@
+site:
+  name: Carbon Crystal Door
+  # baseURL is intentionally NOT duplicated here. hugo.yaml is the single source
+  # of truth; this file only carries brand and SEO copy. A second copy silently
+  # went stale whenever the domain changed.
+  language: en
+brand:
+  name: Carbon Crystal Door
+  # Was "Design JSON preview" — a label from the design export, not a tagline.
+  # It reached the rendered page through any surface that prints the tagline.
+  tagline: Interior Door Systems
+  logo: /images/brand-lockup.svg
+# Owner-designated public contact and inquiry destination. Kept here as the
+# single source for the contact card, the footer link, and Organization JSON-LD.
+# Publishing this address does not enable email delivery — the form's API still
+# needs a configured sender/webhook.
+contact:
+  inquiryEmail: chh.mr.deng@gmail.com
+seo:
+  title: Carbon Crystal Door
+  description: Carbon Crystal Door interior doors for residential and commercial projects. Explore flush, wood-grain and bespoke door designs.

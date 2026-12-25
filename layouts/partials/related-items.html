@@ -1,0 +1,79 @@
+{{- /* Resolve an editor-picked relation into renderable list items.
+
+       Before this partial existed, three templates each decided "related"
+       items on their own by walking a whole section and taking the first few
+       entries: product-detail took the same-series products, case-detail took
+       the first three case studies, article-detail the first three articles.
+       The CMS meanwhile declared `relatedProducts` / `relatedCases` relations
+       (products.relatedProducts, case-studies.relatedProducts,
+       articles.relatedProducts, articles.relatedCases) and an editor could
+       spend time picking exactly which ones to show — and nothing read the
+       field. Filling a field that has no effect is worse than not having the
+       field, because it teaches the editor that the CMS does not work.
+
+       So: the editor's explicit pick wins. Only when the pick is empty, or
+       every picked record is a draft the visitor may not see, does the caller
+       fall back to its automatic selection.
+
+       Inputs:
+         Page     the current page (its front matter is read)
+         key      front matter key holding the slugs, e.g. "relatedProducts"
+         section  section name to resolve against, e.g. "products"
+         kind     passed through to _markdown-list-items.html, e.g. "product"
+         includeDrafts  same flag the caller uses
+
+       Returns a slice of the same dicts _markdown-list-items.html produces, so
+       callers can treat both paths identically. Nothing here re-renders a
+       section: the list is the cached one, and this only filters it. */ -}}
+{{- $page := .Page -}}
+{{- $key := .key | default "relatedProducts" -}}
+{{- $section := .section | default "products" -}}
+{{- $kind := .kind | default "product" -}}
+{{- $includeDrafts := .includeDrafts | default false -}}
+{{- $picked := slice -}}
+{{- $raw := index $page.Params $key -}}
+{{- with $raw -}}
+  {{- if reflect.IsSlice . -}}
+    {{- range . -}}
+      {{- $slug := printf "%v" . | strings.TrimSpace -}}
+      {{- if $slug -}}{{- $picked = $picked | append $slug -}}{{- end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $slug := printf "%v" . | strings.TrimSpace -}}
+    {{- if $slug -}}{{- $picked = $picked | append $slug -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $resolved := slice -}}
+{{- if gt (len $picked) 0 -}}
+  {{- with site.GetPage "section" $section -}}
+    {{- $all := partial "_markdown-list-items.html" (dict "Page" . "kind" $kind "includeDrafts" $includeDrafts) -}}
+    {{- /* `value_field: "{{slug}}"` stores the bare slug. Accept a full path
+           too, because a hand-edited file may carry one. */ -}}
+    {{- range $picked -}}
+      {{- $wanted := . -}}
+      {{- if hasPrefix $wanted "/" -}}{{- $wanted = path.Base $wanted -}}{{- end -}}
+      {{- $wanted = strings.TrimSuffix "/" $wanted -}}
+      {{- range $all -}}
+        {{- $url := index . "url" -}}
+        {{- if eq (path.Base $url) $wanted -}}{{- $resolved = $resolved | append . -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* A picked record can still sit in a section that is deliberately kept out
+       of the index (an empty column shell, see the `robots: noindex` note in
+       each content section's _index.md). Linking to one would advertise a page
+       the site is asking search engines to forget, which check-site.mjs rule 24
+       rejects. The pick stays in the front matter — it simply is not promoted
+       until the section is opened up again. */ -}}
+{{- $promotable := slice -}}
+{{- range $resolved -}}
+  {{- $url := index . "url" -}}
+  {{- $target := site.GetPage $url -}}
+  {{- $robots := "" -}}
+  {{- with $target -}}
+    {{- $robots = lower (.Params.robots | default (hugo.Data.seo.robots | default "index,follow")) -}}
+  {{- end -}}
+  {{- if not (in $robots "noindex") -}}{{- $promotable = $promotable | append . -}}{{- end -}}
+{{- end -}}
+{{- return $promotable -}}

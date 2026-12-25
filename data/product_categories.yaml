@@ -1,0 +1,82 @@
+# Single source of truth for the product catalogue's categories.
+#
+# Before this file existed the six category names were hardcoded in eleven
+# places: layouts/partials/product-category-slug.html matched titles against
+# substrings ("walnut", "eclipse", "verona", ...), layouts/partials/product-category-list.html
+# carried its own $names / $order lists, and data/page_modules.yaml shipped six
+# hand-written cards with hand-written slugs. A product whose title contained
+# none of the magic words silently fell into a category of its own, and a typo
+# in one of the three copies moved a product out of the navigation without any
+# error.
+#
+# Now: a product declares `productType:` in front matter and the value must be
+# one of the slugs below, otherwise the build fails. The substring heuristic
+# survives only as a fallback for records written before this file, and even
+# then its result is checked against this list.
+#
+# Two families sit above the categories, per the European market report §8:
+# a visitor arrives either looking for an interior door or looking for a barn
+# door, and the catalogue should answer that first question before it asks
+# about finish. Families are grouping only — the category slug is still what a
+# product declares and what /products/?category= filters on.
+#
+# Barn Doors is scaffolded but carries no published product yet. A category
+# with no product is dropped at render time, so the family stays invisible
+# until the first barn door is approved; it needs no code change that day.
+
+families:
+  - slug: interior-doors
+    title: Interior Doors
+    order: 1
+    summary: Flush, veneered and solid timber doors for residential and contract interiors.
+  - slug: barn-doors
+    title: Barn Doors
+    order: 2
+    summary: Sliding and double barn doors with exposed track and hardware.
+
+categories:
+  - slug: modern-minimalist-doors
+    title: Flush & Minimal Doors
+    family: interior-doors
+    order: 1
+    summary: Slim frames, flush faces, and concealed hardware.
+    imageAlt: "Aurora Slim Frame Door — pale grey matte flush door in a slim matching frame with a black lever handle"
+  - slug: wooden-texture-doors
+    title: Wood & Veneer Doors
+    family: interior-doors
+    order: 2
+    summary: Veneer and wood-grain finishes over a stable core.
+    imageAlt: "Aurora Walnut Carbon Crystal Door — deep walnut-tone flush door with a black lever handle and matching frame"
+  - slug: hotel-project-doors
+    title: Hotel & Project Doors
+    family: interior-doors
+    order: 3
+    summary: Repeatable specifications for hospitality fit-outs.
+    imageAlt: "Verona Hotel Door — warm reddish-brown teak-tone door with a fine horizontal groove and a black lever handle"
+  - slug: office-doors
+    title: Office & Acoustic Doors
+    family: interior-doors
+    order: 4
+    summary: Acoustic options and repeatable specifications for commercial interiors.
+    imageAlt: "Atlas Office Door — grey-brown oak-grain flush door with a black lever handle and matching frame"
+  - slug: custom-doors
+    title: Bespoke Doors
+    family: interior-doors
+    order: 5
+    summary: Non-standard sizes, colours, and hardware.
+    imageAlt: "Nova Custom Door — warm walnut-tone door with a vertical geometric fret pattern beside a black lever handle"
+  - slug: barn-sliding-doors
+    title: Sliding Barn Doors
+    family: barn-doors
+    order: 6
+    summary: Single-leaf barn doors on an exposed top-mounted track.
+  - slug: barn-double-doors
+    title: Double Barn Doors
+    family: barn-doors
+    order: 7
+    summary: Two-leaf barn doors for wide openings and room dividers.
+  - slug: barn-hardware
+    title: Tracks & Barn Hardware
+    family: barn-doors
+    order: 8
+    summary: Track lengths, hangers, rollers, stops, and handles.

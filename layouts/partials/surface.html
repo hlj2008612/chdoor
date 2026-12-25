@@ -1,0 +1,73 @@
+{{- /*
+  Classifies an authored background colour as "light" or "dark".
+
+  Why this exists: page data hardcodes a background per section (50 of them are
+  light). Dark mode flips the text tokens to light values, so a section that
+  paints itself light would end up with light-on-light copy at ~1.1:1. CSS alone
+  cannot tell whether a colour came from data, so the luminance is computed here
+  at build time and exposed as an attribute the stylesheet can target.
+
+  Params:
+    color  (string) a #rgb or #rrggbb value, or "" when the section inherits the
+                    page canvas (in which case no attribute is emitted at all).
+
+  Returns: "light", "dark", or "" when the colour is absent/unparseable.
+*/ -}}
+
+{{- $color := .color | default "" -}}
+{{- $result := "" -}}
+{{- $hex := $color | strings.TrimSpace | strings.TrimPrefix "#" | lower -}}
+{{- if eq (len $hex) 3 -}}
+  {{- $hex = printf "%s%s%s%s%s%s" (substr $hex 0 1) (substr $hex 0 1) (substr $hex 1 1) (substr $hex 1 1) (substr $hex 2 1) (substr $hex 2 1) -}}
+{{- end -}}
+{{- if eq (len $hex) 6 -}}
+  {{- /* Hex digits are converted by hand: Hugo's `index` on a map returns the
+         zero value for a missing key, and 0 is falsy, so a channel that is
+         genuinely black would look like a failed lookup. String comparison
+         sidesteps that entirely. */ -}}
+  {{- $positions := slice 0 2 4 -}}
+  {{- $channels := slice -}}
+  {{- $valid := true -}}
+  {{- range $positions -}}
+    {{- $pair := substr $hex . 2 -}}
+    {{- $hi := substr $pair 0 1 -}}
+    {{- $lo := substr $pair 1 1 -}}
+    {{- $hiVal := -1 -}}
+    {{- $loVal := -1 -}}
+    {{- if findRE "^[0-9]$" $hi -}}
+      {{- $hiVal = int $hi -}}
+    {{- else if eq $hi "a" }}{{ $hiVal = 10 }}
+    {{- else if eq $hi "b" }}{{ $hiVal = 11 }}
+    {{- else if eq $hi "c" }}{{ $hiVal = 12 }}
+    {{- else if eq $hi "d" }}{{ $hiVal = 13 }}
+    {{- else if eq $hi "e" }}{{ $hiVal = 14 }}
+    {{- else if eq $hi "f" }}{{ $hiVal = 15 }}
+    {{- else }}{{ $valid = false }}{{ end -}}
+    {{- if findRE "^[0-9]$" $lo -}}
+      {{- $loVal = int $lo -}}
+    {{- else if eq $lo "a" }}{{ $loVal = 10 }}
+    {{- else if eq $lo "b" }}{{ $loVal = 11 }}
+    {{- else if eq $lo "c" }}{{ $loVal = 12 }}
+    {{- else if eq $lo "d" }}{{ $loVal = 13 }}
+    {{- else if eq $lo "e" }}{{ $loVal = 14 }}
+    {{- else if eq $lo "f" }}{{ $loVal = 15 }}
+    {{- else }}{{ $valid = false }}{{ end -}}
+    {{- if and $valid (ge $hiVal 0) (ge $loVal 0) -}}
+      {{- $channels = $channels | append (add (mul $hiVal 16) $loVal) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and $valid (eq (len $channels) 3) -}}
+    {{- $r := index $channels 0 -}}
+    {{- $g := index $channels 1 -}}
+    {{- $b := index $channels 2 -}}
+    {{- /* Perceived brightness (ITU-R BT.601); 140/255 is the conventional
+           light/dark split used across UI toolkits. */ -}}
+    {{- $brightness := div (add (mul $r 299) (mul $g 587) (mul $b 114)) 1000 -}}
+    {{- if ge $brightness 140 -}}
+      {{- $result = "light" -}}
+    {{- else -}}
+      {{- $result = "dark" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $result -}}

@@ -1,0 +1,18 @@
+{{ define "main" }}
+{{- $includePreviewDrafts := eq (getenv "HUGO_SVELTIA_PREVIEW_INCLUDE_DRAFTS") "true" -}}
+{{- $markdownProductItems := partial "_markdown-list-items.html" (dict "Page" . "kind" "product" "includeDrafts" $includePreviewDrafts) -}}
+{{- /* Unconditional, for the same reason as layouts/articles/list.html: an
+       empty override means "no real products", and the section is then dropped
+       rather than falling back to the hand-written demo cards in
+       data/page_modules.yaml. */ -}}
+{{- $itemOverrides := dict "product-grid" $markdownProductItems "application-spaces" (slice) -}}
+{{- /* The six application cards are image-led room scenes that read better on
+       their own page. An empty override drops the section from /products/ while
+       the same data row stays the source for /applications/. */ -}}
+{{- /* The category strip is derived from the products rather than from the data
+       file's six hand-written cards: three of those six slugs matched no
+       product, so clicking them opened the catalogue with an empty grid. See
+       layouts/partials/product-category-list.html. */ -}}
+{{- $itemOverrides = merge $itemOverrides (dict "product-series-entry" (partial "product-category-list.html" (dict "items" $markdownProductItems))) -}}
+{{ partial "page-modules.html" (dict "pageType" "product-list" "Page" . "itemOverrides" $itemOverrides) }}
+{{ end }}

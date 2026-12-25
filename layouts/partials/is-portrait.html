@@ -1,0 +1,34 @@
+{{- /*
+  Whether an image resolves through the asset pipeline and is portrait (or
+  square) rather than landscape.
+
+  Why this exists: several slots want a portrait photograph — a 3/4 card, a
+  category tile — and a landscape source put into one is destructive twice over
+  (the crop throws away ~44% of the width, and the surviving slice then gets
+  upscaled to fill a taller box). `card-ratio.html` already asked this question
+  inline; the category list now needs the same answer to choose WHICH
+  photograph represents a category, so the test lives here once.
+
+  A file with unknowable dimensions (remote URL, no pipeline match) answers
+  false: the caller keeps whatever it had rather than inventing a ratio.
+
+  Params:
+    path   "/uploads/..." or "/images/..."
+*/ -}}
+{{- $src := .path | default "" -}}
+{{- $portrait := false -}}
+{{- if $src -}}
+  {{- if not (or (hasPrefix $src "http://") (hasPrefix $src "https://") (hasPrefix $src "data:")) -}}
+    {{- $assetPath := strings.TrimPrefix "/" (strings.TrimPrefix "static/" $src) -}}
+    {{- with resources.Get $assetPath -}}
+      {{- if and (gt .Width 0) (gt .Height 0) -}}
+        {{- /* 1.05 rather than 1.0 tolerates a source that is a hair wider than
+               tall without forcing a visible crop. */ -}}
+        {{- if le (div (float .Width) (float .Height)) 1.05 -}}
+          {{- $portrait = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $portrait -}}

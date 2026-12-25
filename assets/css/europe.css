@@ -1,0 +1,677 @@
+/* ============================================================================
+   europe.css — 欧洲编辑部式视觉层（2026-12-09）
+   ============================================================================
+
+   这一层不改 site.css 与 theme.css 一行，只往同名 cascade layer 里追加规则，
+   靠「同层内后写者胜」覆盖。接入点在 baseof.html，必须 append 在 site.css
+   之后，否则被 site.css 反向覆盖。
+
+   依据两份仓库内调研：
+     · 欧洲高端门品牌官网设计规范调研.md —— 7 家品牌生产环境 CSS 实测
+     · 欧洲门业市场调研报告.md §2 六种室内风格 / §7 网站改版方向
+
+   本轮要解决的不是「颜色不好看」，是**版式语气**：现有页面是美式 B2B 目录
+   （大标题 + 居中卡片 + 图标条 + 表单盒子），而这一档欧洲品牌用的是
+   编辑部排法 —— 小标题、大写小字标签、细线分隔、图片压字、留白大于装饰。
+
+   三条贯穿全文件的规则：
+     1. h1 ≈ h2。字号落差靠字重/字距/大小写/位置，不靠字号断层。
+     2. 线代替框。所有「卡片」的边界是一条 1px 细线，不是边框盒、不是阴影。
+     3. 强调色只做线。金色退到 1px hairline，不填充、不做底、不做 hover 色。
+   ========================================================================== */
+
+@layer tokens {
+  /* ---- 纸与墨 ---------------------------------------------------------
+     调研实测：Rimadesio 8 级灰阶 #000/#171717/#212121/#6f6f6f/#bdbdbd/#ddd
+     /#f4f4f4 —— 无暖调、无金。Dierre 主文字 #2c2c2c。
+     这里取「略暖的纸 + 近黑的墨」，暖度比原站 #fbfaf6 再低一档：原站偏奶油，
+     这一档欧洲品牌用的是更中性的白。 */
+  :root {
+    --paper: #fcfbf9;
+    --soft: #f4f2ee;
+    --soft-2: #ecebe6;
+    --ink: #14171a;
+    --ink-2: #2c3136;
+    --muted: #5f666d;
+    --line: rgba(20, 23, 26, 0.11);
+    --line-strong: rgba(20, 23, 26, 0.26);
+
+    /* 金色从「品牌色」降级为「装饰线色」。调研结论：意大利头部品牌品牌层
+       几乎 0 强调色；FJ 的黄铜只出现在一个区块的一句问话里。所以这里把它
+       压到接近中性的青铜，且只允许出现在 1px 线上。 */
+    --accent: #9a8a72;
+    --accent-ink: #6f6250;
+    --accent-soft: rgba(154, 138, 114, 0.1);
+    --accent-line: rgba(154, 138, 114, 0.32);
+
+    /* ---- 字号档：h1 ≈ h2 ---------------------------------------------
+       原站 display 上限 5rem(80px)，section band 3rem(48px) —— 2.5 倍断层。
+       调研实测 h1 封顶 32–62px、且 h2 常常等于甚至大于 h1（FJ h2 60 > h1 56）。
+       这里压到 display 56 / band 44，比例 1.27，靠字重与字距分层。 */
+    --type-display: clamp(2.125rem, 1.65rem + 2.1vw, 3.5rem);
+    --type-band: clamp(1.625rem, 1.35rem + 1.3vw, 2.75rem);
+    --type-statement: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem);
+    --type-group: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
+    --type-body: clamp(0.9375rem, 0.91rem + 0.13vw, 1.0625rem);
+    --type-meta: 0.8125rem;
+
+    --fs-1: var(--type-display);
+    --fs-2: var(--type-band);
+    --fs-3: clamp(1.125rem, 1.02rem + 0.45vw, 1.375rem);
+    --fs-4: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+
+    /* ---- 形状：直角为主 ----------------------------------------------
+       调研：圆角两极 —— 药丸(Rimadesio) 或 0–8px(其余)。上一轮已把卡片
+       归零，但按钮/输入框/色板仍是 6–10px 的「软件感圆角」。这里统一压到 2px。 */
+    --radius-sm: 2px;
+    --radius: 2px;
+    --radius-lg: 2px;
+    --radius-media: 0px;
+    --site-button-radius: 0px;
+    --site-button-height: 52px;
+
+    /* ---- 节奏 ---------------------------------------------------------
+       调研 section padding 60–112px，无一家到 200px。原站默认 88，保持；
+       只把 loud 档从 120 收到 112（FJ 的上限值）。 */
+    --section-pt-loud: 112px;
+    --section-pb-loud: 112px;
+    --rhythm: clamp(56px, 6.5vw, 92px);
+    --rhythm-wide: clamp(72px, 8.5vw, 124px);
+  }
+
+  /* 页头高度 68，与 europe-v4.css 的 .header-inner 实际高度一致；v4 曾把
+     min-height 收到 68，但 token 仍停在 72，任何按视口减页头的算式都会差 4px。 */
+  :root {
+    --header-h: 68px;
+  }
+
+  /* 深色 surface 的 token 组沿用 site.css 的，只把金色同步降级，免得深色区
+     还留着一处比浅色区更亮的金。 */
+  .json-module[data-surface="dark"] {
+    --accent: #b9a888;
+    --accent-ink: #cbb896;
+    --accent-soft: rgba(185, 168, 136, 0.16);
+    --accent-line: rgba(185, 168, 136, 0.34);
+  }
+}
+
+@layer base {
+  /* 正文行高 1.65 保持（调研两派 1.5 / 1.75–1.8，取中间偏松）。 */
+  :root {
+    --lh-body: 1.65;
+    --measure: 66ch;
+  }
+}
+
+@layer components {
+  /* ---- 版块标题：两栏编辑部排法 -------------------------------------
+     这是本轮最大的排版结构变化。原来标题与导语堆在同一个 46rem 的窄栏里，
+     读起来是「网页表格」；欧洲这一档的版块头是左边一栏标题、右边一栏导语，
+     两栏顶端对齐、中间空出来 —— 空出来的那一栏就是节奏。
+
+     注意：这条必须写在 components 层，不能写 layout 层。site.css 把
+     `.json-section-head { max-width: 46rem }` 放在 components 里，
+     而 layer 顺序是 tokens < base < layout < components，写在 layout 会被
+     它反过来压住（实测第一版就是这样，标题栏仍是 46rem 宽）。
+
+     没有 eyebrow 的版块：第 1 行自动塌成 0 高，标题仍在左栏 —— 整页纵向
+     扫下来标题左边缘对齐在同一条线上，这是设计意图，不是漏洞。 */
+  .json-section-head {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    column-gap: clamp(24px, 4vw, 72px);
+    align-items: start;
+    max-width: none;
+    margin-bottom: var(--rhythm);
+    /* 顶部一道细线，把「这一段开始了」画出来，而不是靠留白暗示。 */
+    padding-top: clamp(18px, 2.2vw, 30px);
+    border-top: 1px solid var(--line);
+  }
+
+  .json-section-head > .json-eyebrow {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0 0 var(--space-3);
+  }
+
+  .json-section-head > .json-title {
+    grid-column: 1;
+    grid-row: 2;
+    margin-bottom: 0;
+  }
+
+  /* 导语与标题同处第 2 行，顶端对齐。给一点 padding-top 让它的第一行
+     基线落在标题第一行的基线附近，而不是顶在标题的字框上沿。 */
+  .json-section-head > .json-body {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: 46ch;
+    padding-top: 0.55em;
+  }
+
+  /* is-continued 是「接着上一段往下写」的段（比如紧跟在分类图后面的
+     图标条）。它不该再画一条分隔线 —— 那会把它和上一段切成两块。 */
+  .json-module.is-continued .json-section-head {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  @media (max-width: 900px) {
+    .json-section-head {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--space-3);
+    }
+
+    .json-section-head > .json-eyebrow,
+    .json-section-head > .json-title,
+    .json-section-head > .json-body {
+      grid-column: 1;
+      grid-row: auto;
+    }
+
+    .json-section-head > .json-body {
+      padding-top: 0;
+    }
+  }
+
+  /* ---- hero：满幅压图，文案沉底左对齐 ---------------------------------
+     原站 hero 是「居中 + 上下均衡的 86svh 大图」，读起来像美国 B2B 首页。
+     这一档的做法是文案贴着画面左下角、上方留出大面积的画面本身，
+     蒙层只压底部，不压整张图（调研 §5 范式② Rimadesio .text-on-video）。 */
+  .json-module.is-hero.is-page-banner {
+    min-height: clamp(460px, 62svh, 620px);
+    align-content: end;
+    padding-block: clamp(56px, 7vw, 96px) clamp(40px, 4.5vw, 64px);
+  }
+
+  /* 首页 hero 才给电影感的高度；内页 banner 收短，让内容更快出现。 */
+  .json-module.is-hero.is-page-banner#home-hero {
+    min-height: clamp(620px, 92svh, 900px);
+  }
+
+  .json-hero-grid.is-banner-only .json-module-copy {
+    max-width: 46rem;
+  }
+
+  #home-hero .json-hero-grid.is-banner-only .json-module-copy {
+    max-width: min(40rem, 100%);
+  }
+
+  .json-module.is-hero .json-title {
+    font-size: clamp(2rem, var(--title-size, var(--type-display)), 3.5rem);
+    letter-spacing: -0.035em;
+    margin-bottom: var(--space-4);
+  }
+  /* ==========================================================================
+     1. 页头与导航
+     ========================================================================== */
+
+  /* 导航链接改大写小字 + 字距（Rimadesio: 14px uppercase；Dierre 11px w700）。
+     这里取 12.5px / 0.09em —— 比 Rimadesio 小半号，配 72px 的栏高刚好。 */
+  .nav a {
+    position: relative;
+    border-radius: 999px;
+    font-size: 0.78125rem;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    transition: color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .nav a:hover {
+    background: rgba(27, 32, 36, 0.06);
+    color: var(--ink);
+  }
+
+  /* 当前页：实心深色药丸。旧的 1px 下划线在象牙底上只有一条线的重量，
+     读者必须先 hover 才看得出所在栏目；这里改成持续的深底白字，
+     同时保留与全站 CTA 一致的墨色，避免另起一套高饱和强调色。 */
+  .nav a[aria-current="page"] {
+    background: var(--ink);
+    box-shadow: 0 8px 18px -14px rgba(20, 24, 27, 0.55);
+    color: #fff;
+    animation: none;
+  }
+
+  .nav a[aria-current="page"]::after {
+    display: none;
+  }
+
+  .nav a[aria-current="page"]:hover,
+  .nav a[aria-current="page"]:focus-visible {
+    background: var(--ink);
+    color: #fff;
+  }
+
+  /* 抽屉里的当前页：去掉左侧竖线和渐变，改成同样的圆角实心药丸。 */
+  @media (max-width: 1040px) {
+    .nav a[aria-current="page"]::after {
+      display: none;
+    }
+
+    .nav a {
+      font-size: 0.8125rem;
+      letter-spacing: 0.07em;
+    }
+
+    .nav a[aria-current="page"] {
+      display: inline-flex;
+      width: fit-content;
+      padding: 10px 18px;
+      border-bottom: 0;
+      border-radius: 999px;
+      background: var(--ink);
+      background-image: none;
+      color: #fff;
+    }
+
+    .nav a[aria-current="page"]:hover,
+    .nav a[aria-current="page"]:focus-visible {
+      background: var(--ink);
+      color: #fff;
+    }
+  }
+
+  /* ==========================================================================
+     2. 按钮
+     ========================================================================== */
+
+  /* Dierre 的按钮是 64px 高、11px 大写、w700、字距正；FJ 是 44px。
+     这里取 52px（--site-button-height 已改）与 0.72rem 大写。
+     hover 仍是「实心 ↔ 透明互换」—— 这是调研里 6 家的共同做法。 */
+  .button,
+  .header-button {
+    border-radius: 0;
+    font-size: 0.71875rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding-inline: var(--space-6);
+  }
+
+  /* 撤掉上一轮遗留的金色 hover：`.button.dark` 悬停时原本会填成 --accent-ink，
+     那是全站最后一块「金色填充」。深色区里的按钮不该靠变色来表达可点。 */
+  .json-module:not(.is-dark):not(.is-hero) .button.dark:hover {
+    background: var(--ink-2);
+    border-color: var(--ink-2);
+    color: #ffffff;
+  }
+
+  /* ==========================================================================
+     3. 版块文案
+     ========================================================================== */
+
+  /* eyebrow：大写、正字距、中性色。0.16em 比原站 0.12em 再开一点，
+     因为字号降到了 0.6875rem —— 小字必须靠字距撑住存在感。 */
+  .json-eyebrow,
+  .eyebrow,
+  .json-kicker {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    color: var(--ink-2);
+  }
+
+  .is-hero .json-eyebrow,
+  .is-dark .json-eyebrow {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  .json-title {
+    letter-spacing: -0.028em;
+    font-weight: 400;
+  }
+
+  .json-body {
+    line-height: 1.62;
+  }
+
+  /* ==========================================================================
+     4. hero 蒙层：只压底部
+     ========================================================================== */
+
+  /* 原来两层 90deg + 0deg 渐变把整张图压到 0.82 —— 门在画面里只剩一个剪影。
+     改成 180deg 底部下沉 + 左侧一点薄雾（文字在左下角），
+     上方 34% 只留 0.34，画面本身能看清。 */
+  .json-module.has-bg-image,
+  .json-module.is-hero.has-bg-image {
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(12, 14, 16, 0.38) 0%,
+        rgba(12, 14, 16, 0.1) 32%,
+        rgba(12, 14, 16, 0.34) 62%,
+        rgba(12, 14, 16, 0.82) 100%
+      ),
+      linear-gradient(90deg, rgba(12, 14, 16, 0.46) 0%, rgba(12, 14, 16, 0.06) 58%, rgba(12, 14, 16, 0) 100%),
+      var(--section-image, none);
+  }
+
+  /* finish 装饰带是暖木特写，用冷灰蒙层会发脏，沿用暖色 scrim。 */
+  .module-finish-decor.has-bg-image:not(.is-hero) {
+    background-image:
+      linear-gradient(180deg, rgba(26, 19, 14, 0.52) 0%, rgba(26, 19, 14, 0.34) 46%, rgba(26, 19, 14, 0.66) 100%),
+      var(--section-image, none);
+  }
+
+  /* ==========================================================================
+     5. 分类卡：满幅 3:4 图片压字
+     ========================================================================== */
+
+  /* 原站分类卡是「图 + 下面一段图标与标题」的上下结构，读起来是产品目录。
+     这一档欧洲品牌的首屏分类入口是图片本身，名称压在图片左下角，
+     带一个 01–06 的编号 —— 编号不是装饰，它是「这是一个序列」的信号。
+
+     只作用于 module-category-mosaic，产品网格与案例网格不受影响。 */
+  .module-category-mosaic .json-grid {
+    counter-reset: cat;
+    gap: clamp(10px, 1.1vw, 18px);
+  }
+
+  .module-category-mosaic .json-card {
+    counter-increment: cat;
+    position: relative;
+    border-bottom: 0;
+  }
+
+  .module-category-mosaic .json-card-media {
+    position: relative;
+    background: var(--soft-2);
+  }
+
+  /* 底部渐变是文字可读性的唯一保证：图片顶部可能很亮，但名称永远落在
+     底部 42% 的暗区里。 */
+  .module-category-mosaic .json-card-media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(10, 12, 14, 0) 38%,
+      rgba(10, 12, 14, 0.24) 66%,
+      rgba(10, 12, 14, 0.82) 100%
+    );
+    pointer-events: none;
+  }
+
+  .module-category-mosaic .json-card-body {
+    position: absolute;
+    inset: auto 0 0 0;
+    z-index: 2;
+    gap: var(--space-2);
+    padding: clamp(16px, 1.6vw, 26px);
+    /* 压在图上，不参与卡片高度计算。 */
+    pointer-events: none;
+  }
+
+  /* 分类卡不再画图标 —— 图标在这里会和「门」这个主体抢注意力，
+     而 Dierre 的图标条本来就是独立的另一段。 */
+  .module-category-mosaic .json-card-icon-wrap {
+    display: none;
+  }
+
+  .module-category-mosaic .json-card-body::before {
+    content: counter(cat, decimal-leading-zero);
+    display: block;
+    margin-bottom: var(--space-1);
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .module-category-mosaic .json-card-body h3 {
+    min-height: 0;
+    width: auto;
+    color: #ffffff;
+    font-size: clamp(1rem, 0.94rem + 0.28vw, 1.1875rem);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.28;
+  }
+
+  /* 下划线生长是给「可点的标题」用的；压在图片上的标题已经有整张图做
+     点击区，再来一条线只会割破画面。 */
+  .module-category-mosaic .json-card-body h3::after {
+    display: none;
+  }
+
+  .module-category-mosaic .json-card-body p {
+    color: rgba(255, 255, 255, 0.74);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  .module-category-mosaic .json-card-link {
+    z-index: 3;
+  }
+
+  /* 图片 hover 只提亮 3%（调研：6 家 0 家有 zoom）。 */
+  .module-category-mosaic .json-card:hover .json-card-media img {
+    filter: brightness(1.04);
+  }
+
+  /* ==========================================================================
+     6. 图标条：细线分隔的裸图标 + 大写标签
+     ========================================================================== */
+
+  /* Dierre 的 .hp--icon-col 结构：36px 裸线性 SVG → 大写标签 → 一段正文，
+     列之间一条 1px #f6f6f6 竖线（对比度 1.05:1，几乎看不见，等于没有框）。
+     原站这里是居中卡片。改成左对齐 + 顶部细线，读起来像一张规格表。 */
+  .module-icon-strip .json-grid.json-tile-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+    gap: clamp(20px, 2.4vw, 40px);
+  }
+
+  .module-icon-strip .json-tile-grid .json-card {
+    align-items: flex-start;
+    text-align: left;
+    padding-top: var(--space-5);
+    /* 只留顶线。site.css 给每个 tile 卡留了 border-bottom，两条线一上一下
+       会把四栏图标框成一个表格，而这一档的意图是「一条线起头，底下散开」。 */
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  .module-icon-strip .json-card-body {
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: 0;
+  }
+
+  .module-icon-strip .json-card-icon-wrap {
+    margin-bottom: var(--space-1);
+  }
+
+  .module-icon-strip .json-card-body h3 {
+    min-height: 0;
+    width: auto;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    line-height: 1.4;
+  }
+
+  .module-icon-strip .json-card-body h3::after {
+    display: none;
+  }
+
+  .module-icon-strip .json-card-body p {
+    font-size: 0.8125rem;
+    line-height: 1.55;
+  }
+
+  /* ==========================================================================
+     7. 产品 / 案例网格卡
+     ========================================================================== */
+
+  /* 这类卡保留「图 + 下标题」的上下结构（产品需要看清整扇门），
+     但标题改成小一号的、正字距的书名体，并去掉两行最小高留下的空洞。 */
+  .json-card-body h3 {
+    font-weight: 400;
+    letter-spacing: -0.008em;
+  }
+
+  /* theme.css（legacy 层）里有一条 `.card a { min-height:520px; padding:80px 0 }`，
+     是早期「整块可点」时代的遗留。它会把卡片链接撑到 520px，在图片卡里
+     表现成一段莫名其妙的空白。这里覆盖掉。 */
+  .json-card a {
+    min-height: 0;
+    padding: 0;
+  }
+
+  /* 撤掉产品卡的 3D 倾斜 + −6px 上浮。调研：6 家里 0 家有 hover zoom，
+     0 家有视差；FJ 唯一动的是 0.25s 的 translate。这里只留边框变深。 */
+  .has-tilt [data-tilt="on"] {
+    transform: none;
+    transition: none;
+  }
+
+  /* 卡内动作（"View Product"）原本是一个撑满卡片宽度的深色实心条，
+     一列五个排下来像五条横杠，比图片还抢眼。改成一条带箭头的下划线文字链，
+     和卡片标题的下划线是同一套语言。 */
+  .json-card-actions .button,
+  .json-card-actions .button.primary,
+  .json-card-actions .button.dark {
+    align-self: flex-start;
+    min-height: 0;
+    width: auto;
+    padding: 0 0 3px;
+    border: 0;
+    border-bottom: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  }
+
+  .json-card-actions .button:hover,
+  .json-card-actions .button.primary:hover,
+  .json-card-actions .button.dark:hover {
+    background: none;
+    border-bottom-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .json-card-actions {
+    margin-top: auto;
+    padding-top: var(--space-4);
+    /* 整卡覆盖链接（.json-card-link, z-index:1）会把卡内按钮压在下面。
+       把动作区抬到覆盖层之上，按钮仍是独立可聚焦控件；覆盖层负责
+       图片 / 标题 / 空白处的手感，按钮负责键盘与语义。 */
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ==========================================================================
+     8. 表单：透明底 + 仅底边细线
+     ========================================================================== */
+
+  /* Rimadesio 的输入框是 `background:transparent; border:1px solid #000`，
+     没有外框容器、没有阴影、没有填充底。原站是 --paper 填充 + 6px 圆角框，
+     在暖色版块（#F4F1EA）上会浮出一排白方块。
+
+     这里改成只留一条底边线 —— 比四边框更像「填写表格」而不是「填写表单组件」。 */
+  .json-form input,
+  .json-form select,
+  .json-form textarea {
+    border: 0;
+    border-bottom: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: transparent;
+    padding-inline: 0;
+  }
+
+  .json-form input:focus,
+  .json-form select:focus,
+  .json-form textarea:focus {
+    background: transparent;
+    border-bottom-color: var(--ink);
+  }
+
+  /* 浮动标签原来用 left: calc(--space-4 + 1px) 对齐填充框的内边距；
+     现在 padding-inline 是 0，标签必须贴左边缘。 */
+  .json-form-field:not([data-float="off"]) .json-form-label {
+    left: 0;
+    right: 0;
+  }
+
+  /* 自定义 select 是 select.js 造出来的一个 button + 浮层，不继承 input 的样式，
+     必须单独覆盖一次 —— 否则一排「底线输入框」中间会冒出一个白底方框，
+     比原来的全白方块更扎眼（第一版实测就是这样）。 */
+  .json-select-trigger {
+    border: 0;
+    border-bottom: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: transparent;
+    padding-inline: 0;
+  }
+
+  .json-select-trigger:hover {
+    border-bottom-color: var(--ink);
+    background: transparent;
+  }
+
+  /* 焦点态原来是金色边框 + 金色光晕，那是全站最后一处金色光晕。
+     改成底边变墨色 + 一道外扩的墨色细环，键盘用户仍然看得见。 */
+  .json-select-trigger:focus-visible,
+  .json-select[data-open="true"] .json-select-trigger {
+    border-bottom-color: var(--ink);
+    box-shadow: none;
+    outline: 1px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  .json-select[data-invalid="true"] .json-select-trigger {
+    border-bottom-color: var(--danger);
+    box-shadow: none;
+    outline: 1px solid var(--danger);
+    outline-offset: 3px;
+  }
+
+  .json-select[data-open="true"] .json-select-chevron {
+    color: var(--ink);
+  }
+
+  /* 下拉浮层：白底 + 阴影在一张米色的版块上会浮成一块贴纸。
+     改成纸色 + 1px 线，不加阴影。 */
+  .json-select-panel {
+    border-radius: 0;
+    border-color: var(--line-strong);
+    background: var(--paper);
+    box-shadow: none;
+  }
+
+  /* textarea 有底边线就够了，不需要再画一个高盒。 */
+  .json-form textarea {
+    min-height: 6.5rem;
+  }
+
+  /* ==========================================================================
+     9. 页脚：品牌行放大成编辑部式大字
+     ========================================================================== */
+
+  .footer-json-brand strong {
+    font-size: clamp(1.25rem, 1.05rem + 0.85vw, 1.875rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .footer-json-col > strong {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+  }
+
+  .footer-json-grid {
+    gap: clamp(32px, 4vw, 64px) clamp(20px, 3vw, 48px);
+  }
+}

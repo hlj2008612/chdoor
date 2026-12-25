@@ -1,0 +1,24 @@
+{{- /* Returns the value, or "" when it is a placeholder contact detail.
+
+       AGENTS.md is explicit: "Published pages must not include unverified
+       facts, placeholder contacts, …". `data/page_modules.yaml` carries its own
+       note saying the same thing in Chinese — 地址、邮箱、电话、WhatsApp、工作时间
+       为占位示例，正式上线前需要替换为真实信息 — yet /contact/ published
+       "info@carboncrystaldoor.com" and "+86 757 6688 8899" as if they were real.
+       A visitor acting on a fabricated phone number is worse than seeing no
+       number at all, so placeholder values are dropped and the surrounding
+       element is omitted by the caller.
+
+       Publishing a real detail takes no code change: an owner edits the value
+       in data/page_modules.yaml, it stops matching this list, and it renders.
+       The list lives in data/unverified_claims.yaml under `contacts:` so the
+       build checker and the templates read the same source. */ -}}
+{{- $value := . | default "" -}}
+{{- if $value -}}
+  {{- $lower := lower $value -}}
+  {{- $blocked := false -}}
+  {{- range (hugo.Data.unverified_claims.contacts | default (slice)) -}}
+    {{- if and . (in $lower (lower .)) -}}{{- $blocked = true -}}{{- end -}}
+  {{- end -}}
+  {{- if not $blocked -}}{{- $value -}}{{- end -}}
+{{- end -}}

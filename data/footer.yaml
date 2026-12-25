@@ -1,0 +1,105 @@
+brandName: Carbon Crystal Door
+# Kept identical to data/site.yaml `seo.description` on purpose: it is the only
+# brand paragraph that has already been written for publication. The previous
+# value was an internal note ("Carbon Crystal Door design JSON preview. Brand,
+# product, contact, certification, and project facts require source approval
+# before production use.") which layouts/partials/footer.html had to filter out
+# at render time, leaving the footer brand column with nothing but a name.
+# A real one-paragraph company introduction should replace this when an owner
+# supplies it — no code change needed.
+brandIntro: Carbon Crystal Door makes interior doors, frames and wall panelling for homes across Europe. Flush leaves that sit level with the wall, oak and walnut veneers, and painted tones that hold their colour — made to your openings and finished together as a set.
+# Three columns, three different jobs. The design export shipped seven "Products"
+# links that all pointed at /products/ and named categories that do not exist
+# ("Composite Door", "Wall Panel", "Decorative Door Systems"), so the footer was
+# a list of seven identical destinations. The categories below are the ones that
+# actually exist on /products/, and each link now filters the grid — the filter
+# that assets/js/filter.js implements.
+columns:
+  - title: Products
+    body: ""
+    links:
+      - label: All Products
+        url: /products/
+      - label: Flush & Minimal Doors
+        url: /products/?category=modern-minimalist-doors#product-grid
+      - label: Office & Acoustic Doors
+        url: /products/?category=office-doors#product-grid
+      - label: Wood & Veneer Doors
+        url: /products/?category=wooden-texture-doors#product-grid
+      - label: Application Spaces
+        url: /applications/
+  # Case Studies and Articles were removed with their navigation entries: both
+  # sections still have zero approved records and are now noindex shells, so a
+  # footer link would send visitors to a page with nothing on it. Restore them
+  # together with the navigation entries when the first record is approved.
+  - title: Company
+    body: ""
+    links:
+      - label: About Us
+        url: /about/
+      - label: Contact Us
+        url: /contact/
+  - title: Support
+    body: ""
+    links:
+      - label: Technical Support
+        url: /support/
+      - label: Request a Quote
+        url: /contact/
+      - label: Send an Inquiry
+        url: /contact/
+# Intentionally empty: the template falls back to "© <year> <brand>. All rights
+# reserved." A hand-written copyright line here would need updating every year.
+copyright: ""
+# The copyright year, written down instead of read from the clock. `now.Year`
+# made the build non-reproducible — the same source produced different bytes in
+# December and January — so a fixed year lives here and an editor bumps it (or
+# writes a full `copyright` line above, which wins over this). Leave empty to
+# print the line without a year.
+copyrightYear: 2026
+# Closing call to action. It renders above the link columns on every page that is
+# not itself the enquiry page — a "get a quote" button on /contact/ would scroll
+# to a form the visitor is already looking at. The href is resolved through
+# layouts/partials/button-url.html, so if the destination ever becomes the
+# current page the band suppresses itself instead of shipping a dead control.
+# Set `enabled: false` to remove the band site-wide without touching markup.
+cta:
+  enabled: true
+  eyebrow: Two rooms, one sample
+  title: Send us the openings
+  body: The width and height of each opening, how many leaves, and the finish you
+    have in mind. We reply with the questions that settle the specification and
+    a quotation once those are answered.
+  buttonLabel: Request a Quote
+  buttonUrl: /contact/
+media:
+  - type: map
+    src: /images/common/footer-map.jpg
+    alt: Company location map
+    ratio: 16:9
+    exists: false
+    fallbackSrc: /images/demo/1600-900.png
+    displaySrc: /images/demo/1600-900.png
+    usesDefaultImage: true
+    name: Company location map
+    label: Company location map
+  - type: social-icons
+    items:
+      - Facebook
+      - LinkedIn
+      - YouTube
+      - Instagram
+      - Pinterest
+    src: ""
+    exists: false
+    fallbackSrc: ""
+    displaySrc: ""
+    usesDefaultImage: false
+    alt: social-icons
+    name: social-icons
+    label: social-icons
+    ratio: 4:3
+factsNeedVerification:
+  - 页脚分类链接来自 data/page_modules.yaml 中真实存在的产品分类，新增分类时需同步更新。
+  - 页脚「Contact Us」列暂未包含电话/邮箱/地址，因真实联系方式尚未批准；补齐后在 columns 中追加 label+url 条目即可。
+cssVars: "--footer-bg: #1B2024; --footer-link: #C8C8C8; --footer-link-hover: #C9A56F;"

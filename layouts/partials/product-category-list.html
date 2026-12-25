@@ -1,0 +1,86 @@
+{{- /* Build the category list from the products that actually exist.
+
+       data/page_modules.yaml ships six hand-written category cards and every one
+       of them links to /products/?category=<slug>. Only the categories with a
+       real product should survive.
+
+       Deriving the list from the rendered products fixes it at the root: a
+       category appears when it has a product, and disappears when the last one
+       is removed. Names, order, and icons all come from
+       data/product_categories.yaml so there is exactly one place to add a
+       category.
+
+       Params:
+         items  the product items (each a dict from _markdown-list-items.html)
+       Returns a slice of dicts: title, slug, url, count, image, icon, step
+*/ -}}
+{{- $items := .items | default (slice) -}}
+{{- $categories := hugo.Data.product_categories.categories | default (slice) -}}
+{{- $counts := dict -}}
+{{- $images := dict -}}
+{{- $alts := dict -}}
+{{- $categoryAlts := dict -}}
+{{- range $categories -}}
+  {{- $slug := .slug -}}
+  {{- with .imageAlt -}}{{- $categoryAlts = merge $categoryAlts (dict $slug .) -}}{{- end -}}
+{{- end -}}
+{{- /* Which photograph represents a category.
+
+       The tile is a 3/4 portrait slot, so a portrait source is used as-is and a
+       landscape one has to be either cropped or letterboxed — neither is free.
+       Taking simply the first product's image meant the category tile inherited
+       whatever the catalogue order happened to put first, and Aurora Slim Frame
+       ships a 2048x1152 room scene while every other product photograph is
+       1330x1773. The result was one tile at half the height of its neighbours in
+       the same row.
+
+       So: prefer the first portrait photograph in the category, and only fall
+       back to the first landscape one when the category has nothing else. The
+       ratio itself is still decided by `card-ratio.html` at the call site, which
+       returns "auto" for that fallback — an uncropped landscape tile is a worse
+       row than the others but a better photograph than a cropped one. */ -}}
+{{- range $items -}}
+  {{- $slug := partial "product-category-slug.html" . -}}
+  {{- if $slug -}}
+    {{- $counts = merge $counts (dict $slug (add (index $counts $slug | default 0) 1)) -}}
+    {{- $img := index . "displayImage" | default (index . "image") | default "" -}}
+    {{- if $img -}}
+      {{- $current := index $images $slug | default "" -}}
+      {{- $keep := and $current (partial "is-portrait.html" (dict "path" $current)) -}}
+      {{- if not $keep -}}
+        {{- $images = merge $images (dict $slug $img) -}}
+        {{- $alts = merge $alts (dict $slug (index . "displayImageAlt" | default .Title)) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* Families are a label carried alongside the category, not a second level of
+       navigation state: a card still links straight to /products/?category=<slug>.
+       The report's "find by product / find by style" pair needs the family name
+       visible on the tile, which is all this adds. */ -}}
+{{- $familyBySlug := dict -}}
+{{- range hugo.Data.product_categories.families | default (slice) -}}
+  {{- $familyBySlug = merge $familyBySlug (dict .slug .title) -}}
+{{- end -}}
+{{- $result := slice -}}
+{{- $step := 0 -}}
+{{- range sort $categories "order" -}}
+  {{- $slug := .slug -}}
+  {{- $count := index $counts $slug | default 0 -}}
+  {{- if gt $count 0 -}}
+    {{- $step = add $step 1 -}}
+    {{- $result = $result | append (dict
+      "title" .title
+      "slug" $slug
+      "url" (printf "/products/?category=%s#product-grid" $slug)
+      "count" $count
+      "image" (index $images $slug | default "")
+      "imageAlt" (index $alts $slug | default (index $categoryAlts $slug | default .title))
+      "icon" (.icon | default "")
+      "family" (.family | default "")
+      "familyTitle" (index $familyBySlug (.family | default "") | default "")
+      "step" (cond (lt $step 10) (printf "0%d" $step) (printf "%d" $step))
+    ) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $result -}}

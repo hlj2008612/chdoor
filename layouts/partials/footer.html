@@ -1,0 +1,125 @@
+{{- $site := hugo.Data.site -}}
+{{- $footer := hugo.Data.footer | default dict -}}
+{{- $contactEmail := ($site.contact | default dict).inquiryEmail | default "" -}}
+{{- /* The footer intro renders on EVERY page. Its stored value was
+       "Carbon Crystal Door design JSON preview. Brand, product, contact,
+       certification, and project facts require source approval before
+       production use." — an internal note published site-wide. Filtering it
+       here is what removes it from all fifteen pages at once; no replacement
+       sentence is invented. */ -}}
+{{- $brandIntro := partial "clean-copy.html" (dict "text" ($footer.brandIntro | default "")) -}}
+{{- if not $brandIntro -}}
+  {{- /* Fall back to the site description already published in the meta tags,
+         rather than leaving the brand column with only a name. */ -}}
+  {{- $brandIntro = $site.seo.description | default "" -}}
+{{- end -}}
+{{- /* Closing call to action. Every page ended in a link matrix with no next
+       step: the visitor reached the bottom, learned nothing about what to do,
+       and left. The band is data-driven (data/footer.yaml `cta`) and its
+       destination goes through button-url.html so a page that IS the target
+       suppresses the button rather than rendering a dead control.
+
+       It is suppressed on a page that already closes with a call-to-action
+       band of its own. Six of the eight content pages do, and on those the two
+       bands landed one under the other saying the same thing twice —
+       /support/ read "NEXT STEP / Need Further Assistance?" and immediately
+       "Next step / Send your door specifications", two stacked asks with two
+       competing buttons. The footer band is the fallback for pages that do not
+       have their own close, not a second close for pages that do. */ -}}
+{{- $pageTypeByPath := dict
+      "/" "home"
+      "/about/" "about"
+      "/contact/" "contact"
+      "/products/" "product-list"
+      "/case-studies/" "case-list"
+      "/articles/" "article-list"
+      "/support/" "support" -}}
+{{- /* Pages written by hand rather than by page-modules.html have no entry in
+       data/page_modules.yaml, so the lookup above cannot see that they close
+       with their own band. /applications/ ends in "Not sure which door fits your
+       space?" and was rendering that AND the footer band, one under the other,
+       both asking the visitor to get in touch. This list is only for hand-written
+       pages that already end in a closing band; a hand-written page that ends in
+       a list or an article keeps the footer band. */ -}}
+{{- $handWrittenWithClose := slice "/applications/" -}}
+{{- $hasOwnClosingBand := in $handWrittenWithClose .RelPermalink -}}
+{{- /* Product detail pages are not in data/page_modules.yaml either — they are
+       one page per record under content/products/ — and since the product page
+       was rebuilt around a closing band of its own (partials/product-detail.html
+       Act 6), the footer band landed directly beneath it: "Specify this door for
+       your project" followed by "Send your door specifications", two ink bands
+       and two quote buttons in a row. Same failure the dict above exists to
+       prevent, so the same fix: the page that closes with its own ask does not
+       get the fallback one. */ -}}
+{{- if and (eq .Section "products") (eq .Kind "page") -}}{{- $hasOwnClosingBand = true -}}{{- end -}}
+{{- if not $hasOwnClosingBand -}}
+  {{- with index $pageTypeByPath .RelPermalink -}}
+    {{- $sections := (index (hugo.Data.page_modules.pages | default dict) . "sections") | default (slice) -}}
+    {{- with $sections -}}
+      {{- $last := index . (sub (len .) 1) -}}
+      {{- $lastType := lower ((index $last "type") | default "") -}}
+      {{- $lastId := lower ((index $last "id") | default "") -}}
+      {{- $hasOwnClosingBand = or (in $lastType "cta") (in $lastType "subscribe") (in $lastId "cta") -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* The band itself lives in partials/closing-cta.html so a page whose body is
+       not rendered by page-modules.html can close with the same band. See that
+       partial for why the markup had to move. */ -}}
+{{- if not $hasOwnClosingBand -}}
+  {{- partial "closing-cta.html" . -}}
+{{- end -}}
+<footer class="site-footer" style="{{ $footer.cssVars | safeCSS }}">
+  <div class="container footer-json-grid">
+    <div class="footer-json-brand">
+      <strong>{{ $footer.brandName | default $site.brand.name | default .Site.Title }}</strong>
+      {{ with $brandIntro }}<p>{{ . }}</p>{{ end }}
+    </div>
+    {{ range $footer.columns }}
+      {{- $column := . -}}
+      <div class="footer-json-col">
+        <strong>{{ index $column "title" }}</strong>
+        {{ with (index $column "body") }}<p>{{ . }}</p>{{ end }}
+        {{ range (index $column "links") }}
+          {{- /* Links are {label, url} objects. A bare string is kept working for
+                 older data files, but it can only ever be plain text. */ -}}
+          {{- if reflect.IsMap . -}}
+            {{- $label := index . "label" -}}
+            {{- $url := index . "url" | default "" -}}
+            {{- if $url -}}
+              <a href="{{ $url }}">{{ $label }}</a>
+            {{- else -}}
+              <span>{{ $label }}</span>
+            {{- end -}}
+          {{- else if in . "@" -}}
+            <a href="mailto:{{ . }}">{{ . }}</a>
+          {{- else -}}
+            <span>{{ . }}</span>
+          {{- end -}}
+        {{ end }}
+        {{- if and $contactEmail (eq (lower (index $column "title" | default "")) "support") -}}
+          <a href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a>
+        {{- end -}}
+      </div>
+    {{ end }}
+  </div>
+  <div class="container footer-json-bottom">
+    {{- /* `now.Year` made the build non-reproducible: the same source built in
+           December and in January produced different bytes, so two builds could
+           never be compared and a cached page silently went stale at midnight on
+           New Year's Eve. The year now comes from `data/footer.yaml`
+           (`copyrightYear`), so it changes only when an editor changes it.
+           With no year set the line simply omits it rather than inventing the
+           current date. */ -}}
+    {{- $year := printf "%v" ($footer.copyrightYear | default "") -}}
+    {{- $line := $footer.copyright | default "" -}}
+    {{- if not $line -}}
+      {{- if and $year (ne $year "0") -}}
+        {{- $line = printf "© %s %s. All rights reserved." $year ($site.brand.name | default .Site.Title) -}}
+      {{- else -}}
+        {{- $line = printf "© %s. All rights reserved." ($site.brand.name | default .Site.Title) -}}
+      {{- end -}}
+    {{- end -}}
+    {{ $line }}
+  </div>
+</footer>

@@ -1,0 +1,73 @@
+# Door site configuration.
+#
+# baseURL is the SINGLE source of truth for the site origin. It is deliberately
+# not duplicated in data/site.yaml any more: two copies drifted apart silently
+# and produced canonical URLs pointing at a placeholder domain.
+
+baseURL: "https://door.example.invalid/"
+locale: "en-US"
+title: "Carbon Crystal Door"
+enableRobotsTXT: true
+disableKinds:
+  - taxonomy
+  - term
+  - rss
+
+params:
+  description: "Explore Carbon Crystal Door interior doors - product lines, materials, finishes, applications, case studies, and sourcing resources for residential and commercial projects."
+
+# Mounts are declared explicitly because supplying any mount replaces Hugo's
+# defaults wholesale. Only directories that exist are mounted: an `i18n` mount
+# used to point at a directory that was never created, and a mount to a missing
+# directory is not a build error — it just means any future `{{ i18n "key" }}`
+# would render an empty string with nothing to explain why. The site has no
+# translations (hugo.yaml sets a single locale), so the mount is gone rather
+# than the directory invented.
+#
+# Sveltia writes uploads to assets/uploads/sveltia-content-desk. That directory
+# lives under assets/ (not static/) on purpose: the uploads are 2.4-4.4 MB
+# PNGs, and anything under static/ is copied to public/ verbatim, so the raw
+# originals were both published as-is and re-encoded by the pipeline — 24.96 MB
+# of the 37 MB build. Under assets/ they are source material only; templates
+# resolve them through Hugo's image pipeline and publish sized, WebP/JPEG
+# derivatives instead. It used to be static/ with a second mount into assets/,
+# which is exactly how both copies ended up in the build.
+module:
+  mounts:
+    - source: content
+      target: content
+    - source: data
+      target: data
+    - source: layouts
+      target: layouts
+    - source: assets
+      target: assets
+    - source: static
+      target: static
+    - source: archetypes
+      target: archetypes
+
+markup:
+  goldmark:
+    renderer:
+      # Content is authored in the CMS as Markdown; raw HTML inside it is not
+      # expected, so this stays off (the default) to keep the surface small.
+      unsafe: false
+  highlight:
+    noClasses: true
+
+imaging:
+  # Quality per output format. `imaging.quality` is the deprecated single-value
+  # form: Hugo 0.163 reads it but prints a build warning, and it cannot express
+  # the one distinction that matters — PNG screenshots of door hardware need a
+  # higher quality than JPEG photos because PNG quantisation is visible on flat
+  # paint, while JPEG at 82 is already generous. Values match the per-call
+  # `q` arguments the templates were already passing.
+  jpeg:
+    quality: 82
+  webp:
+    quality: 82
+  png:
+    quality: 90
+  resampleFilter: lanczos
+  anchor: Center

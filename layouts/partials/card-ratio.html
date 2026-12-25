@@ -1,0 +1,44 @@
+﻿{{- /*
+  Portrait-aware ratio for a card slot: "3/4" when the source is already
+  portrait, "auto" when it is not.
+
+  Why this exists
+  ---------------
+  Card grids need one shared ratio or the row loses its baseline: three cards
+  whose photographs are 1.33, 0.75 and 0.75 tall push their captions to three
+  different heights, which is worse than cropping. So the card slot wants a
+  fixed 3/4.
+
+  But a fixed 3/4 applied to a landscape source is destructive twice over: the
+  crop throws away ~44% of the picture's width, and the remaining slice then has
+  to be upscaled to fill a portrait box. Measured on /contact/, a 432x324
+  rendition was being painted into a 1200x1600 slot — a 3.7x upscale, which is
+  why that band looked blurred.
+
+  The honest rule is therefore conditional: a source that is already portrait
+  (every real product photograph in this repo is 1330x1773) is displayed at 3/4
+  and crops by a hair; a landscape placeholder keeps its own shape and the grid
+  lets it. The row baseline still holds whenever the sources agree, which is the
+  normal case, and the fallback is an uncropped image rather than a blurry one.
+
+  Params:
+    path   "/uploads/..." or "/images/..."
+    card   the ratio to use for portrait sources, defaults to "3/4"
+*/ -}}
+{{- $src := .path | default "" -}}
+{{- $cardRatio := .card | default "3/4" -}}
+{{- $out := "auto" -}}
+{{- if $src -}}
+  {{- $assetPath := strings.TrimPrefix "/" (strings.TrimPrefix "static/" $src) -}}
+  {{- with resources.Get $assetPath -}}
+    {{- if and (gt .Width 0) (gt .Height 0) -}}
+      {{- /* Landscape or square sources keep their own shape. The 1.05
+             threshold rather than 1.0 tolerates a source that is a hair wider
+             than tall without forcing a visible crop. */ -}}
+      {{- if le (div (float .Width) (float .Height)) 1.05 -}}
+        {{- $out = $cardRatio -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

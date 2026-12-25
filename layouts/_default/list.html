@@ -1,0 +1,47 @@
+{{ define "main" }}
+{{- /* Section body: authored Markdown filtered through clean-html, because
+       several section indexes literally say "Application content is
+       intentionally empty until verified source material is available." That
+       is a note to the site owner, not page copy. */ -}}
+{{- $bodyHTML := partial "clean-html.html" (dict "html" (.Content | string)) -}}
+<section class="json-module is-page-banner">
+  <div class="json-module-inner">
+    {{ partial "breadcrumbs.html" . }}
+    {{- /* Suppress the eyebrow when it would repeat the title verbatim. A
+           section index derives the eyebrow from the section name, so
+           /applications/ rendered "Applications" twice in a row. */ -}}
+    {{- $eyebrow := .Section | default "Page" | humanize -}}
+    {{- if ne (lower $eyebrow) (lower .Title) }}<p class="json-eyebrow">{{ $eyebrow }}</p>{{ end }}
+    <h1 class="json-title">{{ .Title }}</h1>
+    {{ with (partial "clean-copy.html" (dict "text" .Params.description)) }}<p class="json-body">{{ . }}</p>{{ end }}
+  </div>
+</section>
+{{- /* Skip the body band entirely when there is neither publishable copy nor a
+       child page to list. /applications/ has one note and no children, so it
+       would otherwise render an empty section under the banner. */ -}}
+{{- if or $bodyHTML .Pages }}
+<section class="json-module is-quiet">
+  <div class="json-module-inner">
+    {{ with $bodyHTML }}<div class="json-body prose">{{ . | safeHTML }}</div>{{ end }}
+    {{ if .Pages }}
+      {{- /* No inline `--columns: 3` here: .json-grid already defaults to three
+             equal tracks (assets/css/site.css, `repeat(var(--columns, 3), …)`),
+             so the style attribute restated the default and put a hard-coded
+             design token in the markup where the stylesheet could not override
+             it at a breakpoint. */ -}}
+      <div class="json-grid">
+        {{ range .Pages }}
+          <article class="json-card">
+            <div class="json-card-body">
+              <p class="json-eyebrow">{{ .Section | humanize }}</p>
+              <h3><a class="json-card-link" href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+              {{ with (partial "clean-copy.html" (dict "text" (.Params.description | default .Summary))) }}<p>{{ . }}</p>{{ end }}
+            </div>
+          </article>
+        {{ end }}
+      </div>
+    {{ end }}
+  </div>
+</section>
+{{- end }}
+{{ end }}

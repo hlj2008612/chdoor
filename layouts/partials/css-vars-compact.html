@@ -1,0 +1,77 @@
+{{- /*
+  Drops custom-property declarations that already equal the stylesheet default.
+
+  Every one of the 66 sections in data/page_modules.yaml authors the same fifteen
+  properties, including values that are simply the design system's own default
+  (--container: 1500px appears 64 times, --card-bg: #FFFFFF 48 times, and so on).
+  Written straight into the section's style attribute, that repetition cost ~500
+  declarations and ~11 KB of HTML across the built site, and it made "change one
+  default" a fourteen-file edit.
+
+  `.json-module[data-vars]` in assets/css/site.css now carries those defaults, so
+  a section only has to state what actually differs. The comparison is on the
+  exact authored string: a token is dropped only when the value being emitted is
+  byte-identical to the default that will apply instead, so the computed value of
+  every property is unchanged.
+
+  Two deliberate exclusions:
+    - --section-bg is never a default: it is the band's own colour and the
+      surface classifier reads it back out of this string.
+    - --pt / --pb / --columns / --gap / --title-size are genuinely per-section
+      (six distinct --columns values, nineteen --pt values) and the rhythm logic
+      lower in page-modules.html reads --pt back out of the same string, so they
+      stay inline by design.
+*/ -}}
+{{- $css := .css | default "" -}}
+{{- $surface := .surface | default "" -}}
+{{- $out := $css -}}
+{{- if $css -}}
+  {{- /* Light defaults must mirror `.json-module[data-vars]`, dark ones
+         `.json-module[data-vars][data-surface="dark"]`. Keep the two lists in
+         step with assets/css/site.css. */ -}}
+  {{- $defaults := dict
+    "--container" "1500px"
+    "--media-height" "220px"
+    "--card-shadow" "0 16px 38px rgba(43,33,25,0.08)"
+    "--card-radius" "8px"
+    "--body-size" "14px"
+    "--card-bg" "#FFFFFF"
+    "--title-color" "#2A241E"
+    "--body-color" "#6F6257"
+    "--card-border" "1px solid rgba(184,137,79,0.18)"
+  -}}
+  {{- if eq $surface "dark" -}}
+    {{- $defaults = dict
+      "--container" "1500px"
+      "--media-height" "220px"
+      "--card-shadow" "0 16px 38px rgba(43,33,25,0.08)"
+      "--card-radius" "8px"
+      "--body-size" "18px"
+      "--card-bg" "rgba(255,255,255,0.07)"
+      "--title-color" "#FFFFFF"
+      "--body-color" "#F1E8DC"
+      "--card-border" "1px solid rgba(215,178,122,0.24)"
+    -}}
+  {{- end -}}
+  {{- $kept := slice -}}
+  {{- range (split $css ";") -}}
+    {{- $decl := trim . " \t\r\n" -}}
+    {{- if $decl -}}
+      {{- $parts := split $decl ":" -}}
+      {{- $key := trim (index $parts 0) " \t\r\n" -}}
+      {{- $value := trim (delimit (after 1 $parts) ":") " \t\r\n" -}}
+      {{- $default := index $defaults $key | default "" -}}
+      {{- if ne $value $default -}}{{- $kept = $kept | append (printf "%s: %s" $key $value) -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $out = delimit $kept "; " -}}
+  {{- if $kept -}}{{- $out = printf "%s;" $out -}}{{- end -}}
+{{- end -}}
+{{- /*
+  Return, do not print. Every caller already pipes the result through `safeCSS`
+  once when it writes the style attribute; emitting `| safeCSS` here as well
+  escaped the value twice, so url('...') reached the page as url(&amp;#39;...)
+  and the browser kept the literal entity instead of a quote — the hero band
+  silently lost its background image.
+*/ -}}
+{{- return $out -}}

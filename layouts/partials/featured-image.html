@@ -1,0 +1,7 @@
+{{- /* Featured image for list and article pages. */ -}}
+{{- $resolved := partial "resolve-image.html" (dict "path" (.Params.image | default "")) -}}
+{{- with $resolved.src -}}
+  <figure class="content-featured-image">
+    {{ partial "img.html" (dict "src" . "alt" ($.Params.imageAlt | default $.Title) "sizes" "(min-width: 900px) 60vw, 94vw" "ratio" "16/9") }}
+  </figure>
+{{- end -}}

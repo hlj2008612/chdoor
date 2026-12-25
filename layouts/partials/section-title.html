@@ -1,0 +1,43 @@
+{{- /* Returns the section title, or "" when the title is not copy at all.
+
+       `data/page_modules.yaml` was generated from a design file, so a number of
+       sections carry the design tool's LAYER NAME as their title: "Filter Tabs",
+       "Card Grid", "Featured Showcase", "Product Grid", "Category Tabs". Those
+       are instructions to the person building the layout, not headings a
+       visitor should read — /case-studies/ printed "Filter Tabs" above its
+       category pills and "Card Grid" above its case cards.
+
+       They are suppressed here rather than deleted from the data because the
+       same string is the section's `name` in the design source, and an editor
+       may still want to see which section they are editing.
+
+       The suppression used to be unconditional, which meant a section genuinely
+       titled "FAQ" or "Production" lost its heading with nothing in the data to
+       show why — a silent deletion is worse than a visible layer name, because
+       the layer name at least reads as a mistake. So a section can now claim its
+       title back with `titleIsCopy: true`:
+
+           - id: faq-block
+             title: FAQ
+             titleIsCopy: true
+
+       Params:
+         .text   the authored title
+         .doc    the section dict (optional); only `titleIsCopy` is read
+
+       Called with a bare string for backward compatibility, in which case the
+       match stays whole-string and case-insensitive as before. */ -}}
+{{- $generic := slice "filter tabs" "filter bar" "card grid" "featured showcase" "product grid" "category tabs" "featured articles" "latest articles" "category mosaic" "featured projects" "article grid" "support cards" "download cards" "contact info cards" "team service cards" "advantage cards" "application grid" "benefit grid" "icon strip" "media row" "split content" "process steps" "process timeline" "spec and finishes" "text" "hero" "cta" "faq" "news display" "scenario application" "support entry cards" "category cards" "product detail" "case detail" "item 1" "item 2" "item 3" "item 4" "item 5" "item 6" "item 7" "item 8" "item 9" "item 10" "production" "shipment" "在线支持" "文章列表" "首页" "联系我们" "关于我们" "产品列表" "案例列表" -}}
+{{- $title := "" -}}
+{{- $isCopy := false -}}
+{{- if reflect.IsMap . -}}
+  {{- $title = .text | default "" -}}
+  {{- $isCopy = .doc.titleIsCopy | default false -}}
+{{- else -}}
+  {{- $title = . | default "" -}}
+{{- end -}}
+{{- if $title -}}
+  {{- if or $isCopy (not (in $generic (lower (strings.TrimSpace $title)))) -}}
+    {{- $title -}}
+  {{- end -}}
+{{- end -}}

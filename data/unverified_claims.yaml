@@ -1,0 +1,118 @@
+# Claims that must not be published until a human owner confirms them.
+#
+# AGENTS.md: "Published pages must not include unverified facts, placeholder
+# contacts, fake certifications, fake customers, fake cases, or unsupported
+# performance claims."
+#
+# data/page_modules.yaml self-flags 33 sections with factsNeedVerification notes
+# (in Chinese) saying the factory area, years of experience, headcount, and
+# country count are 示例数据 — sample data that must be replaced with real
+# figures before launch. Those exact strings are listed here so the templates
+# can omit them instead of publishing numbers nobody has verified.
+#
+# Removing a line from this file is how an owner publishes the claim. That is
+# deliberate: publishing a claim should take a decision, not a default.
+#
+# Matching is case-insensitive substring matching against a single string.
+
+claims:
+  - "leading manufacturer"
+  - "widely recognized by customers"
+  - "comply with international standards"
+  - "exported to more than 40 countries"
+  - "certified quality, assured trust"
+  # A response-time promise is a performance claim: it commits the business to
+  # something measurable, and nobody has measured it. It appeared twice —
+  # /contact/'s "We will respond to your inquiry within 24 hours."
+  # (data/page_modules.yaml:4040) and the "Fast response within 24 hours" benefit
+  # chip on /products/ and /support/ (data/page_modules.yaml:2912). A visitor who
+  # waits three days has been told something untrue by the site.
+  - "within 24 hours"
+  # layouts/partials/product-detail.html hard-coded "Any color available" inside
+  # the Custom Finish card. It bypassed this file entirely — every other claim on
+  # the page is filtered, that one line was not — and it promises unlimited colour
+  # matching, which is a production capability, not a design preference. The card
+  # now routes the phrase through claim.html like everything else, so it stays
+  # hidden until an owner confirms the factory can actually match any colour.
+  - "any color available"
+  # data/page_modules.yaml:445 says the Key Advantages strip (Good Wear
+  # Resistance / Waterproof / Anti-slip / Convenient Maintenance / Easy Install /
+  # Easy to Clean) was copied from a reference page for a FLOOR product category
+  # and must be replaced for doors. "Anti-slip" is the one that cannot survive the
+  # swap: nobody walks on a door, so the claim is not merely unverified, it is
+  # about a different product. The rest are plausible surface properties and stay
+  # until an owner replaces them.
+  - "anti-slip"
+  # /about/ publishes a factory and export story that the data itself disowns.
+  # data/page_modules.yaml:3110 says 年限、出口经验、生产线能力为示例信息，正式上线
+  # 前需以真实企业资料为准 — years in business, export experience and production
+  # line capacity are sample text. The sentences below are the ones that assert
+  # those facts, so they are listed rather than the section being deleted: an
+  # owner who replaces the sentence publishes it, and one who replaces it with a
+  # real sentence publishes that instead.
+  - "We own a modern production base"
+  - "Large production capacity"
+  - "Rich Export Experience"
+  - "Familiar with international standards"
+  - "Strong cooperation with global forwarders"
+  - "Experienced in global trade"
+  # Performance properties the data says need a test report before they ship.
+  # data/page_modules.yaml:1134 (home environmental-protection strip) is flagged
+  # 环保、低碳、防水防潮等性能需根据真实检测报告确认, and :1938
+  # (material-craftsmanship) 具体性能参数需根据真实检测报告确认. These are not
+  # style opinions — "waterproof", "scratch resistant" and "non-toxic" are
+  # measurable claims a buyer could rely on, and no report exists in the repo.
+  - "Non-Toxic and Safe"
+  - "Low Carbon"
+  - "Water and Moisture Resistance"
+  - "Waterproof Surface"
+  # Bare "Waterproof" is the same claim and appears in the Key Advantages strip
+  # (data/page_modules.yaml:370) and the product detail benefit line (:5877).
+  # Listed separately because the longer strings above are matched literally.
+  - "waterproof"
+  - "Scratch Resistance"
+  # The same properties again, phrased as benefit labels on the product pages
+  # (data/page_modules.yaml:6054-6064 product-benefits, :6589 case-detail). A
+  # benefit card reading "Scratch Resistant — Resists scratches in surface
+  # protection" is a testable performance statement, and :1938 says
+  # 具体性能参数需根据真实检测报告确认. No report exists in the repo.
+  - "Scratch Resistant"
+  - "Moisture Resistant"
+  - "moisture resistance"
+  - "Sound Insulation"
+  - "sound insulation"
+  - "Eco-Friendly"
+  - "Stable Structure"
+  - "anti-deformation"
+  - "healthy and safe"
+
+# Statistic values. These are the 示例数据 values from the factory section.
+statValues:
+  - "15+"
+  - "20,000㎡"
+  - "20,000"
+  - "200+"
+  - "40+"
+  # data/page_modules.yaml:775-777 (home company-profile stats) carries its own
+  # factsNeedVerification note: "70+、800 等数据来自参考图视觉示例，正式上线前需
+  # 替换为真实企业数据" — i.e. the country count and production capacity were
+  # read off a reference image, not from the business. Listed here so they are
+  # omitted rather than published as if measured.
+  - "70+"
+  - "800"
+
+# Placeholder contact details. data/page_modules.yaml:3997 says 地址、邮箱、电话、
+# WhatsApp、工作时间为占位示例，正式上线前需要替换为真实信息 — every one of these
+# was nevertheless being published on /contact/ as the company's real address,
+# email and phone number. Values matching a line here are dropped by
+# layouts/partials/clean-contact.html, so the card is omitted rather than
+# inviting a visitor to call a number that does not exist.
+#
+# Replace the value in data/page_modules.yaml with the real one; it then stops
+# matching and appears. Remove a line here only if the placeholder itself is
+# meant to be published, which it never is.
+contacts:
+  - "No. 1688, Innovation Road"
+  - "carboncrystaldoor.com"
+  - "+86 757 6688"
+  - "Mon – Fri: 08:30 – 18:00"

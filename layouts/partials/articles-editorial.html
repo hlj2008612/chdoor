@@ -1,0 +1,207 @@
+{{- /*
+  Articles — editorial index body for /articles/.
+
+  WHY THIS EXISTS
+  /articles/ is rendered by layouts/articles/list.html, which hands the whole
+  page to layouts/partials/page-modules.html. That renderer drops every list
+  section whose override is empty, and layouts/articles/list.html supplies an
+  empty override whenever no article is published. With zero published
+  articles the page therefore consists of a hero and a closing CTA and nothing
+  else — measured: `main` carried 2,465 characters and two <section> elements.
+  The band that was supposed to hold the list (`article-main-content`, type
+  `article-grid-with-sidebar`) has no branch in the renderer at all, and its
+  two siblings (`featured-articles`, `article-category-tabs`) are hand-written
+  sample cards whose own `factsNeedVerification` note says the titles, dates and
+  excerpts are UI 示例内容.
+
+  So the page needs a real layout, not a patched section. This partial is that
+  layout. It never invents a record: the headline comes from the page's own
+  front matter, the teaser paragraphs come from the pages' own `description`
+  fields, and every card links to a route that exists in this build.
+
+  CONTRACT
+  Called from a template as `partial "articles-editorial.html" .` with the
+  section page as context. It emits the page body only — <main> comes from
+  layouts/_default/baseof.html, and so do the header, footer and skip link.
+
+  STYLES
+  assets/css/articles.css. It is fingerprinted and integrity-checked here
+  rather than in baseof.html because baseof is shared by every page and this
+  sheet is scoped to `.ax*` classes that only this partial emits. The <link> is
+  render-blocking by design: it is local and fingerprinted, and a body-level
+  link that blocks the content below it produces a shorter flash than one the
+  browser discovers after parsing.
+*/ -}}
+
+{{- $page := . -}}
+{{- $includePreviewDrafts := eq (getenv "HUGO_SVELTIA_PREVIEW_INCLUDE_DRAFTS") "true" -}}
+
+{{- /* Real, published articles only. Same filter every other list page uses:
+       draft-aware, ops-admin records need reviewStatus "approved", and an
+       article whose whole body is an internal note is skipped because there is
+       nothing to read. */ -}}
+{{- $articles := partial "_markdown-list-items.html" (dict "Page" $page "kind" "article" "includeDrafts" $includePreviewDrafts) -}}
+
+{{- /* Real, published products — used for the collection plates. */ -}}
+{{- $productsPage := site.GetPage "/products" -}}
+{{- $products := slice -}}
+{{- with $productsPage -}}
+  {{- $products = partial "_markdown-list-items.html" (dict "Page" . "kind" "product" "includeDrafts" $includePreviewDrafts) -}}
+{{- end -}}
+
+<div class="ax">
+
+  {{- /* ---- Masthead -------------------------------------------------- */}}
+  {{- /* Same band as every other top-level page — ink ground, banner
+         photograph, breadcrumb, title, one sentence, one primary action.
+         Owner asked for /articles/ to match /products/ and /case-studies/ after
+         the previous revision had stripped the band down to a bare title; the
+         shared partial is layouts/partials/page-hero.html.
+
+         Which string goes where follows the two reference pages rather than
+         this page's own history: the trail carries the section name from
+         data/navigation.yaml ("Home / Products", "Home / Applications") and the
+         h1 carries the editorial headline ("Door Collections", "Where the Range
+         Works"). So the trail says Articles — the name in the header menu — and
+         the headline says News & Insights, the name the copy uses. */ -}}
+  {{- partial "page-hero.html" (dict
+      "page" $page
+      "breadcrumb" "Home / Articles"
+      "title" "News & Insights"
+      "body" "Written by the people who draw the doors."
+      "image" "/images/euro5/walnut-arched-room.jpg"
+      "sectionId" "article-list-hero") }}
+
+  {{- /* ---- Published articles ----------------------------------------
+         Rendered only when at least one article is actually published. The
+         first entry is the lead (image + large title), the rest are index
+         rows. No placeholder card is ever emitted: an empty stream disappears
+         instead of apologising, and reappears on the first real article. */ -}}
+  {{- with $articles }}
+    {{- $lead := index . 0 -}}
+    {{- $rest := after 1 . -}}
+    <section class="ax-stream" aria-labelledby="ax-stream-heading">
+      <div class="ax-inner">
+        <h2 class="ax-band-title" id="ax-stream-heading">Latest</h2>
+
+        <a class="ax-lead" href="{{ index $lead "url" }}">
+          {{- $leadImg := index $lead "displayImage" | default (index $lead "image") -}}
+          {{- if and $leadImg (not (in $leadImg "/images/demo/")) }}
+            <span class="ax-lead-media">
+              {{- partial "img.html" (dict "src" $leadImg "alt" "" "sizes" "(min-width: 900px) 58vw, 92vw" "ratio" "16/10" "loading" "eager" "fetchpriority" "high") }}
+            </span>
+          {{- end }}
+          <h2 class="ax-lead-title">{{ index $lead "title" }}<span class="ax-arrow" aria-hidden="true"></span></h2>
+          {{- with (index $lead "summary") }}
+            <p class="ax-row-copy">{{ . }}</p>
+          {{- end }}
+        </a>
+
+        {{- with $rest }}
+          <ol class="ax-rows">
+            {{- range $index, $entry := . }}
+              <li>
+                <a class="ax-row" href="{{ index $entry "url" }}">
+                  <span class="ax-row-num" aria-hidden="true">{{ printf "%02d" (add $index 2) }}</span>
+                  <span>
+                    <span class="ax-row-title">{{ index $entry "title" }}<span class="ax-arrow" aria-hidden="true"></span></span>
+                    {{- with (index $entry "summary") }}
+                      <span class="ax-row-copy">{{ . }}</span>
+                    {{- end }}
+                  </span>
+                  <span class="ax-row-meta">{{ replace (index $entry "date") "-" "." }}</span>
+                </a>
+              </li>
+            {{- end }}
+          </ol>
+        {{- end }}
+      </div>
+    </section>
+  {{- end }}
+
+  {{- /* ---- Collections ------------------------------------------------
+         The four published products, presented as plates. This is the band
+         that carries the page while the article stream is empty, and it stays
+         useful afterwards: a reader who came for context on materials or
+         frames can leave with a product in hand. Titles and images are the
+         product records' own; the records' descriptions are internal notes
+         ("TODO:verify …"), so no description is printed here. The heading is a
+         label, not a sentence — the band previously carried a paragraph
+         explaining what the reader was looking at, which is exactly the kind
+         of copy the page should not need. */ -}}
+  {{- with $products }}
+    <section class="ax-band" aria-labelledby="ax-collections-heading">
+      <div class="ax-inner">
+        <div class="ax-band-head">
+          <h2 class="ax-band-title" id="ax-collections-heading">The current collections</h2>
+        </div>
+        <ul class="ax-plates">
+          {{- range . }}
+            {{- $img := index . "displayImage" | default (index . "image") -}}
+            {{- if and $img (not (in $img "/images/demo/")) }}
+              <li>
+                <a class="ax-plate" href="{{ index . "url" }}">
+                  <span class="ax-plate-media">
+                    {{- partial "img.html" (dict "src" $img "alt" "" "sizes" "(min-width: 1100px) 22vw, (min-width: 640px) 44vw, 92vw" "ratio" "auto") }}
+                  </span>
+                  <h3 class="ax-plate-title"><span>{{ index . "title" }}</span><span class="ax-arrow" aria-hidden="true"></span></h3>
+                </a>
+              </li>
+            {{- end }}
+          {{- end }}
+        </ul>
+      </div>
+    </section>
+  {{- end }}
+
+  {{- /* ---- Explore ----------------------------------------------------
+         Real destinations, each linking to its own section page. Heading and
+         row titles only: the band used to print a paragraph explaining that
+         these are reference pages, and each row repeated that page's own
+         description — three layers of copy to state "these links exist".
+         Rows fall back to the title alone when a description is absent. */ -}}
+  {{- /* A destination whose own <meta name="robots"> says noindex is filtered
+         out here rather than left in: this page is itself noindex while it has
+         no entries, and pointing at another shell ("Case Studies", which has no
+         approved projects either) sends the visitor from one empty page to
+         another. The row comes back on its own the moment that section is
+         indexed again — no template edit needed. scripts/check-site.mjs rule 24
+         enforces the same invariant from the built output. */ -}}
+  {{- $routes := slice "/applications" "/case-studies" "/support" "/contact" -}}
+  {{- $seoRobots := hugo.Data.seo.robots | default "index,follow" -}}
+  <section class="ax-band ax-band--paper" aria-labelledby="ax-explore-heading">
+    <div class="ax-inner">
+      <div class="ax-band-head">
+        <h2 class="ax-band-title" id="ax-explore-heading">Where to go next</h2>
+      </div>
+      <ol class="ax-rows">
+        {{- $row := 0 }}
+        {{- range $path := $routes }}
+          {{- with site.GetPage $path }}
+            {{- $robots := lower (.Params.robots | default $seoRobots) }}
+            {{- if not (in $robots "noindex") }}
+              {{- $row = add $row 1 }}
+            <li>
+              <a class="ax-row" href="{{ .RelPermalink }}">
+                <span class="ax-row-num" aria-hidden="true">{{ printf "%02d" $row }}</span>
+                <span>
+                  <span class="ax-row-title">{{ .Title }}<span class="ax-arrow" aria-hidden="true"></span></span>
+                </span>
+              </a>
+            </li>
+            {{- end }}
+          {{- end }}
+        {{- end }}
+      </ol>
+    </div>
+  </section>
+
+</div>
+
+{{- /* ---- Closing CTA ------------------------------------------------
+       This page no longer renders the `article-cta` section, and footer.html
+       suppresses its own band for /articles/ because data/page_modules.yaml
+       still declares that section. So the band has to be asked for here, or the
+       page ends with no next step at all. The same partial serves footer.html,
+       so the copy and the button are identical on every page. */ -}}
+{{ partial "closing-cta.html" . }}

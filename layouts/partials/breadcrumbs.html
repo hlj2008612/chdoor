@@ -1,0 +1,5 @@
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <a href="/">Home</a>
+  {{ if not .IsHome }}<span>/</span><span>{{ .Title }}</span>{{ end }}
+</nav>
+{{- partial "breadcrumb-jsonld.html" (dict "Page" . "pre" (slice)) -}}

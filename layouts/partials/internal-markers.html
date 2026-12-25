@@ -1,0 +1,66 @@
+{{- /*
+  The single list of phrases that mark a string as an internal note.
+
+  Everything in this slice is something an editor wrote TO another editor —
+  "Pending source approval", "Design reproduction preview for the Door product
+  detail page", "This detail page exists so the uploaded image2 JSON can be
+  rendered". AGENTS.md forbids publishing any of it, and a visitor reading it
+  concludes the site is unfinished.
+
+  It lives in one partial because four different call sites need the same
+  answer (clean-copy, clean-html, the meta description, the footer). When the
+  lists drifted apart, copy leaked through the gaps: the footer intro was
+  filtered nowhere at all, and it renders on every page.
+
+  Adding a phrase here removes it from every page at once. Removing one is how
+  an owner publishes copy that previously looked like a note.
+
+  Matching is case-insensitive substring matching, so keep entries short and
+  distinctive — "source approval" covers "pending source approval",
+  "require source approval", and "awaiting source approval" in one line.
+
+  That brevity has a floor: a marker must not also be an ordinary English
+  phrase. This list used to carry "insert " (with a trailing space), and a
+  substring check against it does not look at word boundaries at all — so it
+  matched the product name "Vista Glass Insert Door" and the description "Glass
+  insert design enhances light and visual openness". Both were silently dropped
+  from /products/, which shipped one card fewer than the data described, and the
+  filter bar offered a category that had no card. A build that green-lights a
+  page and a page that hides a product are the same build: nothing failed.
+  Entries now name the editorial instruction, not the verb.
+*/ -}}
+{{- /* "insert " (bare verb) was removed: substring matching does not respect
+       word boundaries, so it matched "Vista Glass Insert Door" and "Glass insert
+       design…" and silently deleted a real product card. The entries below are
+       the phrasings an editor actually writes when leaving a hole for copy, and
+       none of them is ordinary English that could appear in product copy. */ -}}
+{{- return (slice
+  "todo"
+  "placeholder"
+  "source approval"
+  "source review"
+  "lorem ipsum"
+  "tbd"
+  "xxx"
+  "insert text"
+  "insert copy"
+  "insert content"
+  "insert image"
+  "insert here"
+  "insert document"
+  "replace this"
+  "design json"
+  "design reproduction"
+  "uploaded image2"
+  "intentionally empty"
+  "brand owner"
+  "audit trail"
+  "page-modules"
+  "must not be promoted"
+  "remain pending"
+  "pending human"
+  "not added until"
+  "will remain draft"
+  "scaffold"
+  "agents.md"
+) -}}

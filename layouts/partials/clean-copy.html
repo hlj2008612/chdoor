@@ -1,0 +1,26 @@
+{{- /*
+  Strip internal notes and placeholder copy before it reaches a visitor.
+
+  Several imported records carry literal editorial markers as their body copy:
+  "TODO:verify product description placeholder", "Pending source approval",
+  "Design reproduction preview for the Door product detail page". Those are
+  instructions to a human editor, not marketing copy, and AGENTS.md forbids
+  publishing them.
+
+  This does not invent replacement text. It returns "" so the caller can omit
+  the paragraph entirely, which is the honest rendering of "we do not have this
+  fact yet".
+
+  Params:
+    text  the raw string
+  Returns the text when it is publishable, "" when it is an internal note.
+*/ -}}
+{{- $text := .text | default "" -}}
+{{- $out := $text -}}
+{{- if $text -}}
+  {{- $probe := lower $text -}}
+  {{- range partial "internal-markers.html" . -}}
+    {{- if in $probe . }}{{ $out = "" }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

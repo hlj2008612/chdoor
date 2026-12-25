@@ -1,0 +1,44 @@
+{{- /* Remove the sentences that carry an unverified claim, keeping the rest.
+
+       layouts/partials/claim.html drops the WHOLE string when any part of it
+       matches. That is right for a label — a benefit card reading "Scratch
+       Resistant" has nothing left once the label goes — but wrong for a
+       paragraph: the aurora hero lede says "combines natural wood practicality
+       with advanced carbon crystal technology, delivering exceptional
+       stability, moisture resistance and rich wood-aesthetic elegance for
+       premium interior spaces", and dropping the entire sentence because of
+       "moisture resistance" would delete a real product description.
+
+       Dropping a sentence is removal, not rewriting: no word is added and no
+       claim is rephrased. What is left is exactly what the author wrote, minus
+       the part nobody has verified.
+
+       Params:
+         text  the paragraph
+       Returns the surviving text, or "" when every sentence was a claim.
+
+       NOTE: `return` must be the single last statement of the partial — Hugo
+       rejects it inside an `if`/`range` block ("wrong number of args for
+       return"), so the result is accumulated in $out and returned once.
+*/ -}}
+{{- $text := printf "%v" (.text | default "") -}}
+{{- $out := "" -}}
+{{- if trim $text " \n\t" -}}
+  {{- $hasSentenceBreak := findRE `[.!?](\s|$)` $text -}}
+  {{- if not $hasSentenceBreak -}}
+    {{- /* A label has no sentence break, so it takes the whole-string path. */ -}}
+    {{- $out = partial "claim.html" (dict "text" $text) -}}
+  {{- else -}}
+    {{- $kept := slice -}}
+    {{- range (findRE `[^.!?]+[.!?]*` $text) -}}
+      {{- $sentence := trim . " \n\t" -}}
+      {{- if $sentence -}}
+        {{- if partial "claim.html" (dict "text" $sentence) -}}
+          {{- $kept = $kept | append $sentence -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $out = delimit $kept " " -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

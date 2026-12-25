@@ -1,0 +1,62 @@
+{{- /*
+  Product structured data for a product page.
+
+  Why this exists separately from geo-jsonld.html: that partial is driven by a
+  `geo` front-matter block that no file in content/ has ever set, so it returned
+  nothing on every product page and the site published zero Product markup. A
+  product page is the one page type where Google can render a rich result, so
+  the fallback here reads the fields the page actually has.
+
+  What is deliberately NOT emitted:
+    - `offers` / `price` — there is no price list; inventing one would publish a
+      number the sales team has not agreed to.
+    - `aggregateRating` / `review` — no customer reviews exist.
+    - `gtin` / `mpn` / `sku` — the products have no part numbers yet.
+  Google's Product guidance treats name + image as the minimum for a valid
+  entity, and all three published products have both. The description is
+  included only when it survives the placeholder filter, so a
+  "TODO:verify product description" string cannot leak into JSON-LD where the
+  on-page filters would not have caught it.
+*/ -}}
+{{- $name := .Title -}}
+{{- $desc := partial "clean-copy.html" (dict "text" (.Params.summary | default .Params.description | default "")) -}}
+{{- $desc = partial "claim.html" (dict "text" $desc) -}}
+{{- $imgResolved := partial "resolve-image.html" (dict "path" (.Params.image | default "")) -}}
+{{- /* The `image` front-matter value points at an unprocessed CMS original in
+       assets/uploads/ (2.4-4.4 MB PNG). JSON-LD must not advertise the
+       original: crawlers and social scrapers fetch that URL directly, so it has
+       to be a derivative that is actually published at a sane size. */ -}}
+{{- $img := partial "asset-url.html" (dict "path" $imgResolved.src "width" 1200 "format" "jpg" "quality" 82) -}}
+{{- if and $name $img -}}
+  {{- /* Reference the single Organization identity emitted by baseof.html.
+         The id is derived from the same home URL on every page. */ -}}
+  {{- $orgId := printf "%s#organization" site.Home.Permalink -}}
+  {{- /* schema.org wants absolute image URLs; resolve-image returns a
+         site-relative path. */ -}}
+  {{- $imgUrl := $img | absURL -}}
+  {{- $node := dict
+      "@context" "https://schema.org"
+      "@type" "Product"
+      "@id" (printf "%s#product" .Permalink)
+      "name" $name
+      "url" .Permalink
+      "mainEntityOfPage" (dict "@type" "WebPage" "@id" (printf "%s#webpage" .Permalink))
+      "image" (slice $imgUrl)
+      "brand" (dict "@id" $orgId)
+  -}}
+  {{- /* productType is the catalogue's stable slug, not consumer-facing copy.
+         Map it to the title in data/product_categories.yaml so structured data
+         says "Flush & Minimal Doors", never the internal
+         "modern-minimalist-doors". Unknown slugs already fail the build in
+         product-category-slug.html; the raw value remains a safe fallback. */ -}}
+  {{- with .Params.productType -}}
+    {{- $slug := . -}}
+    {{- $categoryName := $slug -}}
+    {{- range hugo.Data.product_categories.categories | default (slice) -}}
+      {{- if eq (index . "slug") $slug -}}{{- $categoryName = index . "title" -}}{{- end -}}
+    {{- end -}}
+    {{- $node = merge $node (dict "category" $categoryName) -}}
+  {{- end -}}
+  {{- if $desc -}}{{- $node = merge $node (dict "description" $desc) -}}{{- end -}}
+  <script type="application/ld+json">{{ $node | jsonify | safeJS }}</script>
+{{- end -}}

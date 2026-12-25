@@ -1,0 +1,149 @@
+{{- $page := .Page -}}
+{{- $kind := .kind | default "content" -}}
+{{- $includeDrafts := .includeDrafts | default false -}}
+{{- /* The answer depends only on which section is listed and on the two
+       options — never on the page that asked. `product-detail.html` asks for
+       the whole products section once per product page just to show three
+       related entries, so a direct render walks the section N times and builds
+       N x N cards. Measured on this repo with 300 products: 11.0 s without the
+       cache, 2.0 s with it; at the current 11 products the difference is inside
+       the noise, which is exactly why it went unnoticed until the catalogue
+       grew. hugo.Store is build-global, so this is shared across pages. */ -}}
+{{- $cacheKey := printf "list-items|%s|%s|%v" $page.RelPermalink $kind $includeDrafts -}}
+{{- $cached := hugo.Store.Get $cacheKey -}}
+{{- $items := slice -}}
+{{- if $cached -}}
+  {{- $items = $cached -}}
+{{- else -}}
+{{- range $index, $_ := $page.Pages.ByWeight -}}
+  {{- $reviewStatus := .Params.reviewStatus | default "" -}}
+  {{- $ops := .Params.ops | default dict -}}
+  {{- $createdBy := "" -}}
+  {{- with $ops -}}{{- $createdBy = .createdBy | default "" -}}{{- end -}}
+  {{- /* Approval is required by default; the burden of proof sits on the
+         record, not on the source. The previous rule was the reverse: it asked
+         whether the row came from `ops-admin`, and only then demanded
+         `reviewStatus: approved`. Anything created by the CMS — which is every
+         page a human writes through /admin/ — skipped the gate entirely, so
+         `draft: false` alone published it. That contradicts the standing rule
+         that imported or machine-written content stays draft until a human
+         editor approves it, and it made the one workflow the site is meant to
+         be used for the only one without a check. Now every record must carry
+         `reviewStatus: approved`; a record explicitly attributed to a human
+         editor is the single exemption, because for those the editor IS the
+         approval. */ -}}
+  {{- $approvedByHuman := eq $reviewStatus "approved" -}}
+  {{- $humanAuthored := eq $createdBy "human-editor" -}}
+  {{- $isPublic := and (not .Draft) (or $approvedByHuman $humanAuthored) -}}
+  {{- if and .IsPage (or $includeDrafts $isPublic) -}}
+    {{- /* An article whose entire body is an internal note has nothing to
+           read. Listing it sends visitors to a page that is only a headline,
+           so it is skipped rather than advertised. The page still builds; it
+           just is not promoted. Products and cases are exempt: their pages
+           carry images and specs that stand on their own. */ -}}
+    {{- $hasBody := true -}}
+    {{- if eq $kind "article" -}}
+      {{- $hasBody = ne (partial "clean-html.html" (dict "html" (.Content | string))) "" -}}
+    {{- end -}}
+    {{- if $hasBody -}}
+    {{- $summary := .Params.summary | default .Params.description | default .Summary | plainify -}}
+    {{- /* Cards used to print the record's internal note as the card teaser:
+           "Design reproduction preview for the Door article detail page.
+           Editorial facts require source approval before production use."
+           That string appears on every list page and reads like an unfinished
+           site. Filtering here fixes all of them at once. */ -}}
+    {{- $summary = partial "clean-copy.html" (dict "text" $summary) -}}
+    {{- $rawImage := .Params.image | default "" -}}
+    {{- with .Params.legacySource -}}
+      {{- if not $rawImage -}}{{- $rawImage = .legacyImagePath | default "" -}}{{- end -}}
+    {{- end -}}
+    {{- if hasPrefix $rawImage "static/" -}}{{- $rawImage = strings.TrimPrefix "static" $rawImage -}}{{- end -}}
+    {{- if and $rawImage (not (or (hasPrefix $rawImage "/") (hasPrefix $rawImage "http://") (hasPrefix $rawImage "https://"))) -}}
+      {{- $rawImage = printf "/%s" $rawImage -}}
+    {{- end -}}
+    {{- /* A record's photograph lives either in assets/ (Sveltia uploads, served
+           through the image pipeline) or in static/ (published byte for byte).
+           Only the static/ half used to count, so every product whose photo was
+           uploaded through the CMS lost its `displayImage` and its card fell
+           back to a heading with no picture. Accept either location. */ -}}
+    {{- $image := "" -}}
+    {{- if or (hasPrefix $rawImage "http://") (hasPrefix $rawImage "https://") -}}
+      {{- $image = $rawImage -}}
+    {{- else if $rawImage -}}
+      {{- $assetPath := strings.TrimPrefix "/" (strings.TrimPrefix "static/" $rawImage) -}}
+      {{- if or (fileExists (printf "static%s" $rawImage)) (resources.Get $assetPath) -}}
+        {{- $image = $rawImage -}}
+      {{- end -}}
+    {{- end -}}
+    {{- /* The card slot wants a portrait photograph. `image` stays exactly what
+           the record declares — that is the hero the detail page uses — but the
+           card's `displayImage` prefers the first portrait file the record owns.
+           Aurora Slim Frame is the case that forced this: a 2048x1152 room scene
+           as its hero, a 1330x1773 door as its overview image, so its category
+           tile and its grid card were the only landscape ones on the page and
+           their captions sat on a different baseline from every neighbour. */ -}}
+    {{- $displayImage := $image -}}
+    {{- if ne $kind "article" -}}
+      {{- $displayImage = partial "first-portrait-image.html" (dict "page" . "fallback" $image) -}}
+    {{- end -}}
+    {{- /* Each card can show a different file from the page hero when the
+           portrait-first picker swaps in `overviewImage` or `dimensionImage`.
+           Keep the description attached to the file actually rendered. */ -}}
+    {{- $imageAlt := .Params.imageAlt | default .Title -}}
+    {{- $displayImageAlt := $imageAlt -}}
+    {{- if and (ne $kind "article") $displayImage (ne $displayImage $image) -}}
+      {{- $picked := strings.TrimPrefix "/" $displayImage -}}
+      {{- $overview := strings.TrimPrefix "/" (.Params.overviewImage | default "") -}}
+      {{- $dimension := strings.TrimPrefix "/" (.Params.dimensionImage | default "") -}}
+      {{- $performance := strings.TrimPrefix "/" (.Params.performanceImage | default "") -}}
+      {{- if and $overview (eq $picked $overview) -}}
+        {{- $displayImageAlt = .Params.overviewAlt | default .Title -}}
+      {{- else if and $dimension (eq $picked $dimension) -}}
+        {{- $displayImageAlt = .Params.dimensionAlt | default .Title -}}
+      {{- else if and $performance (eq $picked $performance) -}}
+        {{- $displayImageAlt = .Params.performanceAlt | default $imageAlt -}}
+      {{- else -}}
+        {{- $displayImageAlt = .Title -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $tags := .Params.tags | default .Params.topics | default .Params.keywords | default (slice) -}}
+    {{- $category := .Params.category | default .Params.productType | default "" -}}
+    {{- $sortOrder := add 100000000 $index -}}
+    {{- with .Params.weight -}}{{- $sortOrder = int . -}}{{- end -}}
+    {{- $buttonLabel := "View Details" -}}
+    {{- if eq $kind "product" -}}{{- $buttonLabel = "View Product" -}}{{- end -}}
+    {{- if eq $kind "case" -}}{{- $buttonLabel = "View Case" -}}{{- end -}}
+    {{- if eq $kind "article" -}}{{- $buttonLabel = "Read Article" -}}{{- end -}}
+    {{- $item := dict
+      "title" .Title
+      "body" $summary
+      "description" $summary
+      "summary" $summary
+      "image" $image
+      "displayImage" $displayImage
+      "imageAlt" $imageAlt
+      "displayImageAlt" $displayImageAlt
+      "date" (.Date.Format "2006-01-02")
+      "tags" $tags
+      "topics" $tags
+      "category" $category
+      "application" $category
+      "projectType" (.Params.projectType | default "")
+      "productType" (.Params.productType | default "")
+      "specifications" (.Params.specifications | default .Params.specs | default (slice))
+      "url" .RelPermalink
+      "draft" .Draft
+      "reviewStatus" $reviewStatus
+      "sortOrder" $sortOrder
+      "weight" $sortOrder
+      "buttons" (slice (dict "label" $buttonLabel "url" .RelPermalink "variant" "primary"))
+    -}}
+    {{- $items = $items | append $item -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $sorted := sort $items "sortOrder" "asc" -}}
+{{- hugo.Store.Set $cacheKey $sorted -}}
+{{- $items = $sorted -}}
+{{- end -}}
+{{- return $items -}}

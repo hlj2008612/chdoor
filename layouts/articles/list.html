@@ -1,0 +1,30 @@
+{{ define "head-extra" }}
+{{- /* The editorial index's own sheet. It used to be linked from inside <main>
+       (articles-editorial.html), where a stylesheet blocks that region's first
+       paint instead of the whole document's — and where the "one stylesheet"
+       check never looked, because it only inspected the homepage. Emitted here,
+       in <head>, on the one route that needs it. */ -}}
+{{- with resources.Get "css/articles.css" -}}
+  {{- $sheet := . | minify | fingerprint "sha256" }}
+  <link rel="stylesheet" href="{{ $sheet.RelPermalink }}" integrity="{{ $sheet.Data.Integrity }}" crossorigin="anonymous">
+{{- end }}
+{{ end }}
+{{ define "main" }}
+{{- /* The editorial index replaces the section stack for this page.
+
+       It used to hand the page to page-modules.html with itemOverrides, which
+       meant the body was whatever data/page_modules.yaml declared for
+       `article-list`. With no published article, every list section was dropped
+       and the page rendered as a hero plus a closing CTA with nothing in
+       between — measured 1,668px tall at 1440, two <section> elements, and the
+       only content was two generic marketing bands that say nothing about
+       articles.
+
+       articles-editorial.html renders the page body instead: masthead, an
+       article stream that appears only when a real article exists, the four
+       published product plates, and a real-route index. It also renders the
+       closing CTA itself, because the section that used to provide one is gone
+       and footer.html suppresses its band on the strength of the static data
+       that still declares it. */ -}}
+{{ partial "articles-editorial.html" . }}
+{{ end }}

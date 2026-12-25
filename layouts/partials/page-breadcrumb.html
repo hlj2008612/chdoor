@@ -1,0 +1,63 @@
+{{- /*
+  Breadcrumb for the data-driven section pages.
+
+  /products/, /about/, /contact/ and friends get their banner from
+  data/page_modules.yaml, where the trail is authored as a plain string
+  ("Home > Products"). layouts/partials/page-modules.html printed that string
+  into a <p class="json-kicker">, so the site shipped two visually different
+  breadcrumbs: a plain paragraph on every page-modules page, and a real
+  <nav aria-label="Breadcrumb"> on /applications/ and article pages. A
+  screen-reader user got navigation semantics on some pages and a bare
+  paragraph on others, and no section page emitted BreadcrumbList structured
+  data at all.
+
+  This partial keeps the authored wording — it does not re-derive the trail
+  from the URL, because the authored text carries names that the URL does not
+  ("News & Insights" for /articles/, "Support Center" for /support/) — and only
+  changes the markup: a nav landmark, the first crumb as a real link, the rest
+  as text, plus the same BreadcrumbList JSON-LD the other partial emits.
+
+  Params:
+    text  authored trail, e.g. "Home > Products" or "Home / News & Insights"
+    page  the page, for RelPermalink in the structured data
+
+  Returns "" when text is empty, so callers can use it inside `with`.
+*/ -}}
+{{- $text := .text | default "" -}}
+{{- $page := .page -}}
+{{- $out := "" -}}
+{{- if trim $text " \n\t" -}}
+  {{- /* Both separators are in use in the data: ">" and "/". */ -}}
+  {{- $crumbs := slice -}}
+  {{- range (split (replace $text " > " "|") "|") -}}
+    {{- range (split (replace . " / " "|") "|") -}}
+      {{- $crumb := trim . " \n\t" -}}
+      {{- if $crumb -}}{{- $crumbs = $crumbs | append $crumb -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if gt (len $crumbs) 1 -}}
+    {{- $nodes := slice -}}
+    {{- $items := slice -}}
+    {{- range $index, $crumb := $crumbs -}}
+      {{- $isFirst := eq $index 0 -}}
+      {{- $isLast := eq (add $index 1) (len $crumbs) -}}
+      {{- $url := "" -}}
+      {{- if $isFirst -}}{{- $url = "/" -}}{{- end -}}
+      {{- if $isLast -}}{{- $url = $page.RelPermalink -}}{{- end -}}
+      {{- $nodes = $nodes | append (dict "@type" "ListItem" "position" (add $index 1) "name" $crumb "item" (absURL $url)) -}}
+      {{- /* Escaping is manual here because the trail is assembled as one HTML
+             string, not through the template's context-aware escaper: an
+             authored crumb containing `<` would otherwise be injected as markup.
+             `htmlEscape` for both the link text and the plain text crumb. */ -}}
+      {{- $safeCrumb := htmlEscape $crumb -}}
+      {{- if $isFirst -}}
+        {{- $items = $items | append (printf `<a href="/">%s</a>` $safeCrumb) -}}
+      {{- else -}}
+        {{- $items = $items | append (printf `<span>%s</span>` $safeCrumb) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $out = printf `<nav class="breadcrumbs" aria-label="Breadcrumb">%s</nav>` (delimit $items `<span aria-hidden="true">/</span>`) -}}
+    {{- $out = printf `%s<script type="application/ld+json">%s</script>` $out (dict "@context" "https://schema.org" "@type" "BreadcrumbList" "@id" (printf "%s#breadcrumb" $page.Permalink) "itemListElement" $nodes | jsonify) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

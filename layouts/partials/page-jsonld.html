@@ -1,0 +1,59 @@
+{{- /*
+  Describe each indexable public page as its closest schema.org page type and
+  connect it to the site's stable entity IDs.
+
+  baseof.html emits Organization on every page and WebSite on the home page.
+  Before this partial, Product.mainEntityOfPage pointed at a WebPage @id that
+  was never defined. A WebSite is the whole site; a WebPage family node is the
+  individual citable resource inside it.
+
+  Facts come only from the rendered page: its title/URL, the already-filtered
+  meta description, and the configured brand name. No address, rating, offer,
+  author, medical claim or other unverified property is inferred here.
+
+  This partial is called from baseof.html for every page, and returns nothing
+  for noindex shells and the 404 document (neither should be advertised as a
+  standalone search result).
+*/ -}}
+{{- $page := .page -}}
+{{- $robots := lower (.robots | default "") -}}
+{{- $indexable := and (not (strings.Contains $robots "noindex")) (ne $page.RelPermalink "/404.html") -}}
+{{- if $indexable -}}
+{{- $type := "WebPage" -}}
+{{- if eq $page.RelPermalink "/about/" -}}
+  {{- $type = "AboutPage" -}}
+{{- else if eq $page.RelPermalink "/contact/" -}}
+  {{- $type = "ContactPage" -}}
+{{- else if or (eq $page.RelPermalink "/products/") (eq $page.RelPermalink "/applications/") -}}
+  {{- $type = "CollectionPage" -}}
+{{- else if and $page.IsPage (eq $page.Section "products") -}}
+  {{- $type = "ItemPage" -}}
+{{- end -}}
+{{- $home := site.Home.Permalink -}}
+{{- $orgId := printf "%s#organization" $home -}}
+{{- $websiteId := printf "%s#website" $home -}}
+{{- $pageId := printf "%s#webpage" $page.Permalink -}}
+{{- $node := dict
+    "@context" "https://schema.org"
+    "@type" $type
+    "@id" $pageId
+    "url" $page.Permalink
+    "name" $page.Title
+    "inLanguage" "en"
+    "isPartOf" (dict "@id" $websiteId)
+    "publisher" (dict "@id" $orgId)
+-}}
+{{- /* $pageDesc is the same cleaned value printed in the meta description. */ -}}
+{{- with .description -}}
+  {{- $node = merge $node (dict "description" .) -}}
+{{- end -}}
+{{- /* Every non-home public template on this site emits a BreadcrumbList. */ -}}
+{{- if not $page.IsHome -}}
+  {{- $node = merge $node (dict "breadcrumb" (dict "@id" (printf "%s#breadcrumb" $page.Permalink))) -}}
+{{- end -}}
+{{- /* An ItemPage is about its Product. Product.mainEntityOfPage points back. */ -}}
+{{- if eq $type "ItemPage" -}}
+  {{- $node = merge $node (dict "mainEntity" (dict "@id" (printf "%s#product" $page.Permalink))) -}}
+{{- end -}}
+<script type="application/ld+json">{{ $node | jsonify | safeJS }}</script>
+{{- end -}}

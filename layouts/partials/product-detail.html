@@ -1,0 +1,525 @@
+{{- $title := .Title -}}
+{{- $summary := .Params.summary | default .Params.description | default "" -}}
+{{- /* Product facts come only from the record being rendered. The legacy
+       `product-detail` demo blocks in data/page_modules.yaml are not a product
+       fallback: they carry unapproved dimensions, cores, locks and finishes
+       that contradicted Aurora Walnut's own description. Missing fields stay
+       missing rather than being filled from another record or an old demo. */ -}}
+{{- /* Neutral stock fillers were removed. They were five interior photos of
+       nothing in particular ("/images/demo/1600-900.png" and friends) that
+       filled in whenever a product record lacked an image, so a product with no
+       photography showed a stranger's living room under its name. A product
+       with no photo now renders the faux-media block below, which states the
+       product name and nothing else. */ -}}
+
+{{- $image := (partial "resolve-image.html" (dict "path" (.Params.image | default ""))).src -}}
+{{- /* Alt text for every rendition of the product's own photograph. The record
+       usually has `imageAlt: ""`, and an empty alt on the main product image
+       hides the only description a screen-reader user gets. */ -}}
+{{- $heroAlt := .Params.imageAlt | default $title -}}
+
+{{- $overviewResolved := partial "resolve-image.html" (dict "path" (.Params.overviewImage | default .Params.materialImage | default .Params.dimensionImage | default "")) -}}
+{{- $overviewImage := $overviewResolved.src -}}
+{{- $overviewAlt := .Params.overviewAlt | default (printf "%s — supplementary studio view" $title) -}}
+
+{{- $performanceImage := (partial "resolve-image.html" (dict "path" (.Params.performanceImage | default ""))).src -}}
+
+{{- $heroImage := $image -}}
+
+{{- $features := .Params.features | default .Params.benefits | default (slice) -}}
+{{- /* Drop every benefit whose label is an unverified performance claim, once,
+       so all three surfaces that read $features (hero bullets, benefit strip,
+       mini features) agree. data/page_modules.yaml:6054-6064 ships
+       "Scratch Resistant", "Moisture Resistant", "Sound Insulation",
+       "Eco-Friendly" and "Stable Structure" as benefit cards, and :1938 says
+       具体性能参数需根据真实检测报告确认. No test report exists in the repo, so the
+       card is removed rather than reworded. */ -}}
+{{- $publishableFeatures := slice -}}
+{{- range $features -}}
+  {{- $ft := . -}}
+  {{- if reflect.IsMap . -}}{{- $ft = index . "title" | default (index . "label") | default "" -}}{{- end -}}
+  {{- $ft = partial "claim.html" (dict "text" (partial "clean-copy.html" (dict "text" (printf "%v" $ft)))) -}}
+  {{- if $ft -}}{{- $publishableFeatures = $publishableFeatures | append . -}}{{- end -}}
+{{- end -}}
+{{- $features = $publishableFeatures -}}
+{{- /* No placeholder feature cards. This block used to inject four cards
+       reading "Source review required / Media required / Specs required /
+       Draft only" — editorial checklists that were being published as if they
+       were product benefits. A record without approved benefits now shows no
+       benefits section at all. */ -}}
+{{- $specs := .Params.specifications | default .Params.specs | default (slice) -}}
+{{- /* specsJson: a JSON object pasted into the CMS ("{"Door Thickness":"45mm"}").
+       All three CMS configs declare it, and their hint says the frontend reads it
+       before the mapped fields below — but no template ever did, so an editor who
+       filled it in saw the specifications table stay empty. It is read here, in
+       the order the hint promises: an explicit `specifications`/`specs` list wins,
+       then specsJson, then the flat mapped fields.
+       A malformed paste is reported to the build log with `warnf` rather than
+       failing the build: one editor's typo should not stop everyone publishing,
+       but it must not be silent either. */ -}}
+{{- if eq (len $specs) 0 -}}
+  {{- with .Params.specsJson -}}
+    {{- $parsed := try (transform.Unmarshal (dict "format" "json") .) -}}
+    {{- with $parsed.Err -}}
+      {{- warnf "product %q: specsJson is not a JSON object (%s); the specifications section ignores it" $.Title . -}}
+    {{- else -}}
+      {{- range $label, $value := $parsed.Value -}}
+        {{- $specs = $specs | append (dict "label" (printf "%v" $label) "value" (printf "%v" $value)) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if eq (len $specs) 0 -}}
+  {{- with .Params.doorMaterial -}}{{- $specs = $specs | append (dict "label" "Door material" "value" .) -}}{{- end -}}
+  {{- with .Params.coreMaterial -}}{{- $specs = $specs | append (dict "label" "Core material" "value" .) -}}{{- end -}}
+  {{- with .Params.thickness -}}{{- $specs = $specs | append (dict "label" "Thickness" "value" .) -}}{{- end -}}
+  {{- with .Params.openingType -}}{{- $specs = $specs | append (dict "label" "Opening type" "value" .) -}}{{- end -}}
+  {{- with .Params.fireRating -}}{{- $specs = $specs | append (dict "label" "Fire rating" "value" .) -}}{{- end -}}
+  {{- with .Params.acousticRating -}}{{- $specs = $specs | append (dict "label" "Acoustic rating" "value" .) -}}{{- end -}}
+  {{- with .Params.finish -}}{{- $specs = $specs | append (dict "label" "Finish" "value" .) -}}{{- end -}}
+  {{- with .Params.sizeRange -}}{{- $specs = $specs | append (dict "label" "Size range" "value" .) -}}{{- end -}}
+{{- end -}}
+{{- $finishes := .Params.finishes | default (slice) -}}
+{{- /* No invented swatches. The fallback used to publish three generic colour
+       chips ("Verified finish", "Project color", "Custom surface") on every
+       product that had no approved finish list. */ -}}
+{{- $overviewBody := .Params.detailOverview | default .Params.overviewBody | default "" -}}
+{{- if not $overviewBody -}}{{- $overviewBody = $summary -}}{{- end -}}
+{{- /* Rendered Markdown body with placeholder blocks removed. Product records
+       that have not been written yet are all placeholder text, so this comes
+       back empty and the template omits the block rather than publishing
+       "Placeholder product page (TODO: real content)" to visitors. */ -}}
+{{- $bodyHTML := partial "clean-html.html" (dict "html" (.Content | string)) -}}
+{{- $overviewBody = partial "clean-copy.html" (dict "text" $overviewBody) -}}
+{{- $performanceBody := .Params.performanceBody | default "" -}}
+{{- $applications := .Params.applicationCards | default (slice) -}}
+{{- if and (eq (len $applications) 0) .Params.applications -}}
+  {{- range .Params.applications -}}
+    {{- $applications = $applications | append (dict "title" . "body" "") -}}
+  {{- end -}}
+{{- end -}}
+{{- /* No invented fallback cards. A product with no approved application data
+       simply omits the section; four cards reading "Add approved residential
+       usage details for X" were placeholder instructions, not content. */ -}}
+{{- $standardTitle := .Params.standardTitle | default (printf "%s Detail Overview" $title) -}}
+{{- $materialTitle := .Params.materialTitle | default "Material And Construction Notes" -}}
+{{- $performanceTitle := .Params.performanceTitle | default "Performance Notes" -}}
+{{- $finishesTitle := .Params.finishesTitle | default "Finishes And Custom Options" -}}
+{{- $applicationsTitle := .Params.applicationsTitle | default "Recommended Applications" -}}
+{{- $includePreviewDrafts := eq (getenv "HUGO_SVELTIA_PREVIEW_INCLUDE_DRAFTS") "true" -}}
+{{- /* Fallback ordering, used only when the editor picked nothing: same series
+       first, the rest of the catalogue after. Rebuilding the whole section list
+       here and then showing three of its entries is what made the build
+       quadratic: every product page walked every product. The list itself is now
+       cached per section (see _markdown-list-items.html), and the ordering below
+       is a filter on the cached slice rather than a second render pass. */ -}}
+{{- /* The editor's explicit picks win. `relatedProducts` was declared in the CMS
+       and read by nothing, so picking products in /admin/ had no effect on the
+       page. Falls through to the automatic same-series selection below only when
+       nothing was picked (or every pick is still a draft). */ -}}
+{{- $related := partial "related-items.html" (dict "Page" . "key" "relatedProducts" "section" "products" "kind" "product" "includeDrafts" $includePreviewDrafts) -}}
+{{- $related = where $related "url" "!=" .RelPermalink -}}
+{{- $relatedPicked := gt (len $related) 0 -}}
+{{- if not $relatedPicked -}}
+{{- $related = partial "_markdown-list-items.html" (dict "Page" .CurrentSection "kind" "product" "includeDrafts" $includePreviewDrafts) -}}
+{{- $related = where $related "url" "!=" .RelPermalink -}}
+{{- $ownType := .Params.productType | default "" | lower -}}
+{{- if $ownType -}}
+  {{- /* Same series first. Built as two passes rather than `complement`,
+         which refuses slices of dicts ("elements must be comparable"). */ -}}
+  {{- $sameSeries := slice -}}
+  {{- $otherSeries := slice -}}
+  {{- range $related -}}
+    {{- if eq (index . "productType" | default "") $ownType -}}
+      {{- $sameSeries = $sameSeries | append . -}}
+    {{- else -}}
+      {{- $otherSeries = $otherSeries | append . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $related = $sameSeries | append $otherSeries -}}
+{{- end -}}
+{{- end -}}
+{{- /* An explicit pick is an ordering, not a ranking: keep the editor's order
+       and let the template show the first three. A fallback list is ranked by
+       series instead, which is what the block above does. */ -}}
+
+{{- /* Bullets come only from the record's own front matter. */ -}}
+{{- $heroBullets := .Params.bullets | default (slice) -}}
+{{- /* The bullet list is the same claim surface as the benefit strip, so it goes
+       through data/unverified_claims.yaml: a bullet that cannot be published is
+       dropped, not reworded. */ -}}
+{{- $publishableBullets := slice -}}
+{{- range $heroBullets -}}
+  {{- $b := partial "claim.html" (dict "text" (partial "clean-copy.html" (dict "text" (printf "%v" .)))) -}}
+  {{- with $b -}}{{- $publishableBullets = $publishableBullets | append . -}}{{- end -}}
+{{- end -}}
+{{- $heroBullets = $publishableBullets -}}
+
+{{- /* ---- Act 1: masthead ------------------------------------------------
+   The European reference for a product page is text-first: name, one line of
+   context, a paragraph or two, and the specification links. Photography is the
+   second thing, not the frame everything else is fitted around. Lualdi's
+   rasomuro-55s page opens with a heading, two paragraphs and a row of plain
+   text file links; Dierre has no per-product page at all and puts a long
+   illustrated article in its place.
+
+   So the page opens as a spread: the type column on the left, one tall plate
+   on the right. What it must NOT open with is a thumbnail rail under the
+   photo. The previous shell did, backed by assets/js/gallery.js, which swapped
+   the stage <img> and re-derived its aspect-ratio from the loaded file — so
+   every click resized the photo and pushed the rest of the page up or down.
+   That is the "切换时改变页面" complaint, and the rail was decorative anyway:
+   $galleryThumbs is image + overviewImage + dimensionImage through `uniq`, and
+   five of seven records point all three fields at the same file, so the rail
+   paged between a photograph and itself.
+
+   There is no switcher now. One plate, then a static grid for any additional
+   photography the record actually has (Act 3). Nothing on this page can
+   reflow, and the page still works with JavaScript switched off. */ -}}
+
+{{- /* Additional photography: whatever the record holds that is not already the
+       masthead plate. Kept as a plain slice of paths, deduplicated, and the
+       whole band is omitted when it comes back empty — a one-image "gallery"
+       beside the image already on screen is not a gallery. */ -}}
+{{- $plates := slice -}}
+{{- range slice $overviewImage $performanceImage -}}
+  {{- if and . (ne . $heroImage) -}}
+    {{- if not (in $plates .) -}}{{- $plates = $plates | append . -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* The eyebrow names the collection. `category` is free text on the record;
+       when it is empty the collection is read from the validated productType so
+       the line is never blank above the headline. */ -}}
+{{- $eyebrow := partial "clean-copy.html" (dict "text" (.Params.category | default "")) -}}
+{{- if not $eyebrow -}}
+  {{- $cats := hugo.Data.product_categories.categories | default slice -}}
+  {{- with .Params.productType -}}
+    {{- with where $cats "slug" . -}}
+      {{- with index . 0 -}}{{- $eyebrow = .title -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+
+{{- /* ---- Presentation data ------------------------------------------------
+   Reference photography. No record in this collection holds a second angle, so
+   a material close-up and a room shot can only come from data/pdp_family_reference.yaml,
+   which labels every file as a reference. A family with no entry renders no
+   band at all: an unlabelled reference photograph reads as this product's own
+   interior, which is a fabricated case study. */ -}}
+{{- $ref := hugo.Data.pdp_family_reference | default dict -}}
+{{- $familyKey := "" -}}
+{{- with .Params.productType -}}
+  {{- $familyKey = index ($ref.byProductType | default dict) . | default "" -}}
+{{- end -}}
+{{- $family := dict -}}
+{{- if $familyKey -}}
+  {{- $family = index ($ref.families | default dict) $familyKey | default dict -}}
+{{- end -}}
+{{- $material := $family.material | default dict -}}
+{{- $scene := $family.scene | default dict -}}
+
+{{- /* The whole collection, in catalogue order, so the strip can say where
+   this door sits rather than only showing three neighbours. */ -}}
+{{- $collection := partial "_markdown-list-items.html" (dict "Page" .CurrentSection "kind" "product" "includeDrafts" $includePreviewDrafts) -}}
+
+
+{{- /* The record's own sentence for the detail crop. The hero no longer shows
+   a caption (one title plus one subtitle); the detail plate keeps its own. */ -}}
+{{- $detailCaption := partial "clean-copy.html" (dict "text" (.Params.overviewAlt | default "")) -}}
+{{- $detailImage := $overviewImage | default $heroImage -}}
+{{- $detailAlt := cond (and $overviewImage (ne $overviewImage $heroImage)) $overviewAlt $heroAlt -}}
+{{- /* True when the record holds a second, different file. Five of seven
+   records point `overviewImage` at the hero file, so the detail band is a crop
+   of the same photograph rather than a second one. */ -}}
+{{- $detailIsSecondFile := and $overviewImage $heroImage (ne $overviewImage $heroImage) -}}
+{{- $hasDetail := or $detailIsSecondFile (ne $detailCaption "") -}}
+{{- $heroSlides := slice -}}
+{{- if $heroImage -}}{{- $heroSlides = $heroSlides | append (dict "src" $heroImage "alt" $heroAlt) -}}{{- end -}}
+{{- if and $overviewImage (ne $overviewImage $heroImage) -}}
+  {{- $heroSlides = $heroSlides | append (dict "src" $overviewImage "alt" $overviewAlt) -}}
+{{- end -}}
+{{- with $scene.image -}}
+  {{- if ne . $heroImage -}}{{- $heroSlides = $heroSlides | append (dict "src" . "alt" ($scene.alt | default (printf "%s — reference interior" $title))) -}}{{- end -}}
+{{- end -}}
+
+<article class="door-product-detail door-product-commerce pdp" data-variant="catalogue">
+  <div class="pdp-shell pdp-crumbs-row">
+    <nav class="door-product-breadcrumb pdp-crumbs" aria-label="Breadcrumb">
+      <a href="/">Home</a><span aria-hidden="true">/</span><a href="/products/">Products</a><span aria-hidden="true">/</span><span aria-current="page">{{ $title }}</span>
+    </nav>
+    {{- /* Three arrangements of the same markup. The switch is a review tool:
+       it only appears when the URL carries ?layout=, so a visitor never sees
+       it and the default rendering is unaffected. assets/js/pdp-variant.js
+       reads the parameter and writes data-variant on the article. */ -}}
+    <div class="pdp-variant-bar" data-pdp-variant-bar hidden>
+      <span class="pdp-variant-label">Layout</span>
+      <a href="?layout=catalogue" data-pdp-variant="catalogue">Catalogue</a>
+      <a href="?layout=plate" data-pdp-variant="plate">Plate</a>
+      <a href="?layout=editorial" data-pdp-variant="editorial">Spread</a>
+    </div>
+  </div>
+
+  {{- /* ---- Band 1: the hero ------------------------------------------------
+     One photograph, at its own proportions. The rejected version forced every
+     file into a 1440x540 landscape window with `object-fit: cover`, which
+     showed 28% of a 1330x1773 portrait door — the door itself was cropped out
+     of its own hero. Nothing here crops the product photograph: the frame takes
+     its ratio from the file, and each variant arranges the plate and the type
+     around it.
+
+     The caption is the record's own `imageAlt` sentence, promoted from the alt
+     attribute to visible type. It is the one approved sentence that says what
+     the photograph shows. */ -}}
+  <section class="pdp-hero" aria-labelledby="door-product-title">
+    <div class="pdp-shell pdp-hero-inner">
+      <figure class="pdp-hero-media">
+        {{ if gt (len $heroSlides) 1 }}
+          <div class="pdp-carousel" data-pdp-carousel data-carousel-interval="5000" role="region" aria-roledescription="carousel" aria-label="{{ $title }} images">
+            <div class="pdp-carousel-frame">
+              {{ range $i, $slide := $heroSlides }}
+                <div class="pdp-carousel-slide{{ if eq $i 0 }} is-active{{ end }}" data-carousel-slide aria-hidden="{{ if eq $i 0 }}false{{ else }}true{{ end }}">
+                  {{ partial "img.html" (dict "src" $slide.src "alt" $slide.alt "sizes" "(min-width: 900px) 52vw, 92vw" "loading" (cond (eq $i 0) "eager" "lazy") "fetchpriority" (cond (eq $i 0) "high" "auto") "ratio" "auto") }}
+                </div>
+              {{ end }}
+            </div>
+            <div class="pdp-carousel-controls">
+              <button type="button" class="pdp-carousel-arrow" data-carousel-prev aria-label="Previous image"><span aria-hidden="true">&larr;</span></button>
+              <div class="pdp-carousel-dots" aria-label="Choose an image">
+                {{ range $i, $slide := $heroSlides }}
+                  <button type="button" class="pdp-carousel-dot{{ if eq $i 0 }} is-active{{ end }}" data-carousel-dot="{{ $i }}" aria-label="Show image {{ add $i 1 }} of {{ len $heroSlides }}" aria-current="{{ if eq $i 0 }}true{{ else }}false{{ end }}"></button>
+                {{ end }}
+              </div>
+              <button type="button" class="pdp-carousel-arrow" data-carousel-next aria-label="Next image"><span aria-hidden="true">&rarr;</span></button>
+              <button type="button" class="pdp-carousel-toggle" data-carousel-toggle aria-label="Pause slideshow" aria-pressed="false"><span aria-hidden="true" data-carousel-toggle-icon>&#10074;&#10074;</span></button>
+            </div>
+          </div>
+        {{ else if $heroImage }}
+          {{ partial "img.html" (dict "src" $heroImage "alt" $heroAlt "sizes" "(min-width: 900px) 52vw, 92vw" "loading" "eager" "fetchpriority" "high" "ratio" "auto") }}
+        {{ else }}
+          <div class="door-product-faux-media">{{ $title }}</div>
+        {{ end }}
+      </figure>
+      <div class="pdp-hero-copy">
+        {{- /* One headline and one line of context. The collection line, the
+               metadata list and the photograph caption were removed: the hero
+               is a title plus a subtitle, and the collection is already in the
+               breadcrumb and the catalogue. */ -}}
+        <h1 id="door-product-title">{{ $title }}</h1>
+        {{- $heroSubtitle := partial "clean-copy.html" (dict "text" (.Params.subtitle | default "")) -}}
+        {{- if not $heroSubtitle -}}
+          {{- $first := index (findRE `^[^.?!]+[.?!]?` $summary 1) 0 | default $summary -}}
+          {{- $heroSubtitle = partial "clean-copy.html" (dict "text" $first) -}}
+        {{- end -}}
+        {{ with (partial "claim-text.html" (dict "text" $heroSubtitle)) }}<p class="door-product-lede pdp-lede">{{ . }}</p>{{ end }}
+        <div class="door-product-button-row pdp-hero-actions">
+          <a class="door-product-button door-product-button-primary" href="{{ .Params.inquiryUrl | default "/contact/" }}">Request Quote <span aria-hidden="true">-&gt;</span></a>
+          <a class="door-product-button door-product-button-ghost" href="/products/">See the collection</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {{- /* ---- Bands 2-5: editorial mosaic --------------------------------------
+     Three 50/50 rows, alternating sides, the way Garofoli lays out a product
+     story: detail + overview, material reversed, then the room reference. The
+     photographs keep their own proportions — no forced crops — and the copy is
+     centred against the image with only the approved record text. */ -}}
+  {{- $noteCopy := and $overviewBody (ne $overviewBody $summary) -}}
+  {{- $hasOverviewCopy := or $bodyHTML $noteCopy -}}
+  {{- $overviewTitle := "About this door" -}}
+  {{- if or $hasDetail $hasOverviewCopy (and $material.image (or $material.caption $family.label)) (and $scene.image $scene.caption) }}
+  <section class="pdp-mosaic" aria-label="Door details">
+    <div class="pdp-shell">
+    {{- if or $hasDetail $hasOverviewCopy }}
+    <div class="pdp-mosaic-row">
+      {{- if $hasDetail }}
+      <figure class="pdp-mosaic-media">
+        {{ partial "img.html" (dict "src" $detailImage "alt" $detailAlt "sizes" "(min-width: 900px) 46vw, 92vw" "ratio" "auto") }}
+        {{ with $detailCaption }}<figcaption class="pdp-mosaic-caption">{{ . }}</figcaption>{{ end }}
+      </figure>
+      {{- end }}
+      {{- if $hasOverviewCopy }}
+      <div class="pdp-mosaic-copy">
+        <p class="pdp-label">Detail</p>
+        <h2 class="pdp-mosaic-title">{{ $overviewTitle }}</h2>
+        {{- /* One paragraph only: the overview is a caption under the
+               photograph, not the catalogue record. */ -}}
+        {{ if $bodyHTML }}
+          {{- $firstParagraph := index (split $bodyHTML "</p>") 0 -}}
+          <div class="door-product-richtext pdp-richtext">{{ printf "%s</p>" $firstParagraph | safeHTML }}</div>
+        {{ else if $overviewBody }}
+          <p>{{ $overviewBody }}</p>
+        {{ end }}
+        {{ if gt (len $features) 0 }}
+          <dl class="pdp-facts">
+            {{ range first 4 $features }}
+              {{- $featureTitle := . -}}
+              {{- if reflect.IsMap . -}}{{- $featureTitle = index . "title" | default (index . "label") | default "" -}}{{- end -}}
+              {{- $featureTitle = partial "claim.html" (dict "text" (partial "clean-copy.html" (dict "text" $featureTitle))) -}}
+              {{ with $featureTitle }}<dt>{{ . }}</dt><dd aria-hidden="true"></dd>{{ end }}
+            {{ end }}
+          </dl>
+        {{ end }}
+      </div>
+      {{- end }}
+    </div>
+    {{- end }}
+
+    {{- with $material.image }}
+    <div class="pdp-mosaic-row is-reverse">
+      <figure class="pdp-mosaic-media">
+        {{ partial "img.html" (dict "src" . "alt" ($material.alt | default "") "sizes" "(min-width: 900px) 46vw, 92vw" "ratio" "auto") }}
+      </figure>
+      <div class="pdp-mosaic-copy">
+        <p class="pdp-label">Material</p>
+        <h2 class="pdp-mosaic-title">{{ $family.label }}</h2>
+        <p>{{ $material.caption }}</p>
+        <p class="pdp-mosaic-fine">Finish, veneer selection and edge detail are confirmed against the project drawings before quoting.</p>
+      </div>
+    </div>
+    {{- end }}
+
+    {{- with $scene.image }}
+    <div class="pdp-mosaic-row">
+      <figure class="pdp-mosaic-media">
+        {{ partial "img.html" (dict "src" . "alt" ($scene.alt | default "") "sizes" "(min-width: 900px) 46vw, 92vw" "ratio" "auto") }}
+      </figure>
+      <div class="pdp-mosaic-copy">
+        <p class="pdp-label">Reference</p>
+        <h2 class="pdp-mosaic-title">In a room</h2>
+        <p>{{ $scene.caption }}</p>
+      </div>
+    </div>
+    {{- end }}
+    </div>
+  </section>
+  {{- end }}
+
+  {{- /* ---- Band 6: the collection -------------------------------------------
+     All of it, in catalogue order, with this door marked. Two neighbours on a
+     product page answer "what else is there"; the whole run answers "where does
+     this one sit", which is the question a buyer comparing seven doors is
+     actually asking. */ -}}
+  {{ if gt (len $collection) 0 }}
+  <section class="pdp-collection" aria-labelledby="pdp-collection-heading">
+    <div class="pdp-shell">
+      <div class="pdp-collection-head">
+        <p class="pdp-label" id="pdp-collection-heading">The collection</p>
+        <h2>{{ len $collection }} doors, one system</h2>
+      </div>
+      <ul class="pdp-collection-strip">
+        {{ range $collection }}
+          {{- $rImage := index . "displayImage" | default (index . "image") -}}
+          {{- $rTitle := index . "title" -}}
+          {{- $rAlt := index . "displayImageAlt" | default $rTitle -}}
+          {{- $rUrl := index . "url" -}}
+          {{- $isCurrent := eq $rUrl $.RelPermalink -}}
+          <li class="pdp-collection-item{{ if $isCurrent }} is-current{{ end }}">
+            {{ if $isCurrent }}
+              <figure>
+                {{ with $rImage }}{{ partial "img.html" (dict "src" . "alt" $rAlt "sizes" "(min-width: 900px) 14vw, 30vw" "ratio" "auto") }}{{ end }}
+                <figcaption><span>{{ $rTitle }}</span><em aria-current="true">You are here</em></figcaption>
+              </figure>
+            {{ else }}
+              <a href="{{ $rUrl }}">
+                <figure>
+                  {{ with $rImage }}{{ partial "img.html" (dict "src" . "alt" $rAlt "sizes" "(min-width: 900px) 14vw, 30vw" "ratio" "auto") }}{{ end }}
+                  <figcaption><span>{{ $rTitle }}</span></figcaption>
+                </figure>
+              </a>
+            {{ end }}
+          </li>
+        {{ end }}
+      </ul>
+    </div>
+  </section>
+  {{ end }}
+
+  {{- /* ---- Band 7: specifications, when a record has them -------------------
+     Unchanged markup: the 3x3 matrix and the swatch row were already re-cut in
+     assets/css/site.css:3900-4155. All seven published records carry
+     `specs: {}`, so this band does not render today — it is kept so a record
+     that gains specifications does not need a template change. */ -}}
+  {{- $hasSpecs := gt (len $specs) 0 -}}
+  {{- $hasFinishes := gt (len $finishes) 0 -}}
+  {{- if or $hasSpecs $hasFinishes }}
+  <div class="pdp-shell">
+    <div class="door-product-bottom-grid pdp-spec"{{ if $hasSpecs }} id="door-product-specifications"{{ end }}>
+      {{- if $hasSpecs }}
+      <div class="door-product-spec-card">
+        <h2>Specifications</h2>
+        <div class="door-product-spec-table">
+          {{ range $label, $value := $specs }}
+            {{- $specLabel := $label -}}
+            {{- $specValue := $value -}}
+            {{- if reflect.IsMap $value -}}
+              {{- $specLabel = index $value "label" | default (index $value "title") | default $label -}}
+              {{- $specValue = index $value "value" | default (index $value "description") | default "" -}}
+            {{- end -}}
+            <div><span>{{ $specLabel }}</span><strong>{{ $specValue }}</strong></div>
+          {{ end }}
+        </div>
+      </div>
+      {{- end }}
+      {{- if $hasFinishes }}
+      <div class="door-product-finish-card">
+        <h2>Colors & Finishes</h2>
+        {{ with .Params.finishesBody }}<p>{{ . }}</p>{{ end }}
+        <div class="door-product-finish-grid">
+          {{ range $index, $finish := first 6 $finishes }}
+            {{- $name := $finish -}}
+            {{- $hex := "#D8D1C5" -}}
+            {{- if reflect.IsMap $finish -}}
+              {{- $name = index $finish "name" | default (index $finish "label") | default "Finish" -}}
+              {{- $hex = index $finish "color" | default (index $finish "hex") | default "#D8D1C5" -}}
+            {{- else -}}
+              {{- $parts := split $finish " " -}}
+              {{- $last := index $parts (sub (len $parts) 1) -}}
+              {{- if hasPrefix $last "#" -}}
+                {{- $hex = $last -}}
+                {{- $name = delimit (first (sub (len $parts) 1) $parts) " " -}}
+              {{- end -}}
+            {{- end -}}
+            <article>
+              <span class="door-product-finish-swatch" style="background-color: {{ $hex | safeCSS }};"></span>
+              <h3>{{ $name }}</h3>
+            </article>
+          {{ end }}
+          <a class="door-product-custom-finish" href="/contact/">
+            <span aria-hidden="true"></span>
+            <strong>Custom Finish</strong>
+            {{ with (partial "claim.html" (dict "text" "Any color available")) }}<small>{{ . }}</small>{{ end }}
+          </a>
+        </div>
+      </div>
+      {{- end }}
+    </div>
+  </div>
+  {{- end }}
+
+  {{- /* SEO/GEO：可见 FAQ + 结构化数据 */ -}}
+  {{ partial "faq.html" . }}
+
+  {{- /* ---- Band 8: closing -------------------------------------------------
+     One line and one action, on ink. No form: the enquiry form lives on
+     /contact/ and duplicating it here would put a second submit surface on the
+     site with the same handler. */ -}}
+  <section class="pdp-closing" aria-labelledby="pdp-closing-heading">
+    <div class="pdp-shell pdp-closing-inner">
+      <div>
+        <p class="pdp-label">Next step</p>
+        <h2 id="pdp-closing-heading">Specify this door for your project</h2>
+      </div>
+      <div class="pdp-closing-actions">
+        <a class="pdp-closing-button" href="{{ .Params.inquiryUrl | default "/contact/" }}">Request a quote</a>
+        <a class="pdp-closing-link" href="/products/">See the collection</a>
+      </div>
+    </div>
+  </section>
+
+  {{ partial "geo-jsonld.html" . }}
+  {{- partial "product-jsonld.html" . -}}
+  {{- partial "breadcrumb-jsonld.html" (dict "Page" . "pre" (slice (dict "url" "/products/" "name" "Products"))) -}}
+</article>

@@ -1,0 +1,31 @@
+{{- /*
+  DEC-5 article-components embedder.
+  Renders components declared in `.Params.components` after `.Content`,
+  gated by an allow-list loaded from data/_article-components-allowlist.yaml.
+
+  This is NOT page-json driving markdown — markdown declares which
+  component to embed; the partial looks the partial up against the
+  allow-list and renders it.
+
+  Inputs:
+    .Params.components (slice, optional)
+    hugo.Data._article_components_allowlist (map<id, partialPath>)
+
+  Behavior:
+    - unknown id -> emit an HTML comment, do not throw
+    - missing allow-list -> empty output, no error
+  */ -}}
+{{- $page := . -}}
+{{- $hints := $page.Params.components | default (slice) -}}
+{{- $allow := hugo.Data._article_components_allowlist | default dict -}}
+{{- range $hints -}}
+  {{- $id := . -}}
+  {{- $partialPath := index $allow $id -}}
+  {{- if $partialPath -}}
+    <div class="article-component article-component-{{ $id }}" data-component="{{ $id }}">
+      {{- partial $partialPath $page -}}
+    </div>
+  {{- else -}}
+    <!-- article-components: skipped unknown id "{{ $id }}" -->
+  {{- end -}}
+{{- end -}}

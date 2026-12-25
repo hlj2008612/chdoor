@@ -1,0 +1,1064 @@
+/* ==========================================================================
+   Europe PDP — one product page, three arrangements
+   --------------------------------------------------------------------------
+   The owner rejected the previous product page. The measurement that explains
+   why is in the first file this replaces: `.pdp-hero-media img` had
+   `height: clamp(400px, 60svh, 680px); object-fit: cover`, so a 1330x1773
+   portrait door was cropped into a 1440x540 landscape band and 72% of the
+   photograph — most of the door — was thrown away. The page was not
+   under-designed; the product was not visible on it.
+
+   So this file starts from the constraint the collection actually has:
+
+     - one photograph per record, usually 3:4 portrait, sometimes 16:9
+     - one approved sentence describing that photograph (`imageAlt`)
+     - nought to three paragraphs of prose; four of seven records have none
+     - no specifications, no finishes, on any published record
+
+   Three arrangements of the same markup are built on that budget, and the
+   owner picks one:
+
+     data-variant="catalogue"  the specimen sheet — 12 columns, a visible
+                               hairline system, row numbers, and the whole
+                               collection in one strip. Sans headline, no dark
+                               band, 1160px. This is the default.
+     data-variant="plate"      the stage — the door on an ink field at its own
+                               proportions, uncropped, name set beside it.
+     data-variant="editorial"  the spread — a 200px margin column, a plate that
+                               bleeds off the right edge, prose read as an
+                               article.
+
+   Only `catalogue` ships by default. The other two are loaded by
+   assets/js/pdp-variant.js when the URL carries ?layout=, so a visitor never
+   downloads CSS for a layout that is not being reviewed.
+
+   Everything is scoped under `.door-product-reference-shell .pdp` (the body
+   class baseof.html sets for product detail pages), so none of it can leak
+   into the collection index or the homepage.
+   ========================================================================== */
+
+@layer tokens, base, layout, components, utilities;
+
+/* --------------------------------------------------------------------------
+   1. Shared shell, type and rhythm
+   --------------------------------------------------------------------------
+   The three variants differ in arrangement, not in voice: the micro-label, the
+   caption, the meta rows and the buttons are identical in all three. Only
+   container width, grid, headline size and the presence of an ink field move.
+   -------------------------------------------------------------------------- */
+@layer layout {
+  .door-product-reference-shell .door-product-detail.pdp {
+    background: var(--paper-100);
+    color: var(--ink-900);
+    font-family: var(--font-body);
+  }
+
+  /* 1160 sits between Dierre's 1140 and Lualdi's 1200, and the gutter is a flat
+     20px rather than a clamp: the report's six brands use 15–40px gutters with
+     no viewport scaling, and a clamp made the measure drift between 1180 and
+     1352 across laptop widths. */
+  .door-product-reference-shell .pdp-shell {
+    width: min(1160px, 100% - 40px);
+    margin-inline: auto;
+  }
+
+  .door-product-reference-shell .pdp-crumbs-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding-block: 24px 0;
+  }
+
+  .door-product-reference-shell .pdp .pdp-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-400);
+  }
+
+  .door-product-reference-shell .pdp .pdp-crumbs a {
+    color: var(--ink-400);
+    text-decoration: none;
+  }
+
+  .door-product-reference-shell .pdp .pdp-crumbs a:hover {
+    color: var(--ink-900);
+  }
+
+  .door-product-reference-shell .pdp .pdp-crumbs [aria-current="page"] {
+    color: var(--ink-500);
+  }
+
+  /* The layout switch. Hidden unless assets/js/pdp-variant.js removes the
+     attribute, which it only does when ?layout= is present. */
+  .door-product-reference-shell .pdp-variant-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.9em;
+    font-family: var(--font-micro);
+    font-size: 0.625rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .door-product-reference-shell .pdp-variant-bar[hidden] {
+    display: none;
+  }
+
+  .door-product-reference-shell .pdp-variant-label {
+    color: var(--ink-400);
+  }
+
+  .door-product-reference-shell .pdp-variant-bar a {
+    padding: 4px 10px;
+    border: 1px solid var(--line-hair);
+    color: var(--ink-500);
+    text-decoration: none;
+  }
+
+  .door-product-reference-shell .pdp-variant-bar a[aria-current="true"] {
+    border-color: var(--ink-900);
+    background: var(--ink-900);
+    color: var(--paper-100);
+  }
+}
+
+@layer components {
+  .door-product-reference-shell .pdp-label {
+    margin: 0;
+    color: var(--ink-400);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    /* 0.12em, not 0.20em. The report measured VOLA at 0.13em and Garofoli at
+       0.12em; the site was running 0.20–0.24em, which is a tracking value no
+       brand in the set uses at this size. */
+    letter-spacing: 0.12em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  /* Every photograph on this page is captioned with the record's own approved
+     sentence. It used to be spent entirely on the alt attribute, so a sighted
+     visitor never read the only description of the door that exists. */
+  .door-product-reference-shell .pdp-figcaption {
+    margin: 12px 0 0;
+    max-width: 52ch;
+    color: var(--ink-400);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    line-height: 1.6;
+  }
+
+  .door-product-reference-shell .pdp-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8em;
+    margin: 0;
+    color: var(--ink-400);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .door-product-reference-shell .pdp-eyebrow::before {
+    content: "";
+    width: 24px;
+    height: 1px;
+    background: var(--clay);
+  }
+
+  .door-product-reference-shell .pdp-lede {
+    margin: 0;
+    max-width: 54ch;
+    color: var(--ink-500);
+    font-size: clamp(0.9375rem, 0.9rem + 0.2vw, 1.0625rem);
+    line-height: 1.7;
+  }
+
+  /* The two rows of fact the page can honestly state: which collection the
+     door belongs to and which material family it is referenced against. Both
+     come from the record or from the reference file — nothing is inferred. */
+  .door-product-reference-shell .pdp-meta {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    max-width: 26rem;
+    border-top: 1px solid var(--line-hair);
+  }
+
+  .door-product-reference-shell .pdp-meta > div {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 16px;
+    align-items: baseline;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-hair);
+  }
+
+  .door-product-reference-shell .pdp-meta dt {
+    margin: 0;
+    color: var(--ink-400);
+    font-family: var(--font-micro);
+    font-size: 0.625rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .door-product-reference-shell .pdp-meta dd {
+    margin: 0;
+    color: var(--ink-900);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  .door-product-reference-shell .pdp-richtext {
+    display: grid;
+    gap: clamp(14px, 1.6vw, 20px);
+  }
+
+  .door-product-reference-shell .pdp-note-body p,
+  .door-product-reference-shell .pdp-richtext p {
+    margin: 0;
+    color: var(--ink-500);
+    font-size: 1rem;
+    line-height: 1.72;
+  }
+
+  .door-product-reference-shell .pdp-note-body > p:first-child,
+  .door-product-reference-shell .pdp-richtext > p:first-child {
+    color: var(--ink-700);
+    font-size: clamp(1rem, 0.94rem + 0.3vw, 1.125rem);
+    line-height: 1.7;
+  }
+
+  .door-product-reference-shell .pdp-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 0;
+    margin: clamp(6px, 1vw, 12px) 0 0;
+    padding: 0;
+  }
+
+  .door-product-reference-shell .pdp-facts dt {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding-right: 16px;
+    color: var(--ink-500);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .door-product-reference-shell .pdp-facts dt + dt::before {
+    content: "";
+    width: 1px;
+    height: 12px;
+    background: var(--line-strong);
+  }
+
+  .door-product-reference-shell .pdp-facts dd {
+    display: none;
+  }
+
+  /* Square, ink, uppercase. theme.css shipped a bronze fill (#a37139) for the
+     primary and a 999px pill radius; the report found 0/6 brands fill a button
+     with a warm accent, and Dierre's is radius 0 at 64px tall. */
+  .door-product-reference-shell .pdp .door-product-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    min-height: 46px;
+    padding: 0 22px;
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-900);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: background 220ms ease, color 220ms ease, border-color 220ms ease;
+  }
+
+  .door-product-reference-shell .pdp .door-product-button-primary {
+    border-color: var(--ink-900);
+    background: var(--ink-900);
+    color: var(--paper-100);
+  }
+
+  .door-product-reference-shell .pdp .door-product-button:hover {
+    border-color: var(--ink-900);
+    background: transparent;
+    color: var(--ink-900);
+  }
+
+  .door-product-reference-shell .pdp .door-product-button-primary:hover {
+    background: transparent;
+    color: var(--ink-900);
+  }
+
+  .door-product-reference-shell .pdp .door-product-button:focus-visible {
+    outline: 2px solid var(--ink-900);
+    outline-offset: 3px;
+  }
+
+  .door-product-reference-shell .pdp-hero-actions {
+    gap: 10px;
+    margin-top: clamp(4px, 1vw, 8px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. catalogue — the specimen sheet (default)
+   --------------------------------------------------------------------------
+   The arrangement answers a question the other two do not: where does this
+   door sit among the others. A twelve-column measure, a two-column label
+   gutter on every band, numbered rows, and the whole collection in one strip
+   at the end. No dark band anywhere on the page — the report counted 26% dark
+   at Rimadesio, and a product page that opens on ink competes with the
+   homepage hero for the same signal.
+
+   It is also the only arrangement that does not lose a band when the record
+   has no prose: six of its eight bands are photographs, labels and the strip.
+   -------------------------------------------------------------------------- */
+@layer layout {
+  /* Hero: five columns of type, the plate in the right-hand block. The plate is
+     capped at 471px so a 3:4 file lands at 471x628 — a door at a viewing
+     distance, not a thumbnail and not a full-screen poster. */
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(24px, 4vw, 64px);
+    align-items: start;
+    padding-block: clamp(28px, 4vw, 56px) clamp(40px, 5vw, 72px);
+    border-bottom: 1px solid var(--line-hair);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-copy {
+    display: grid;
+    align-content: start;
+    gap: clamp(14px, 1.8vw, 22px);
+    padding-top: clamp(0px, 1.6vw, 18px);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-media {
+    margin: 0;
+    max-width: 471px;
+    margin-left: auto;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-detail-inner,
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-note-inner,
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 10fr);
+    gap: clamp(20px, 3vw, 48px);
+    padding-block: clamp(40px, 5vw, 72px);
+    border-bottom: 1px solid var(--line-hair);
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-note-body {
+    max-width: 62ch;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-inner {
+    align-items: start;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-media {
+    margin: 0;
+    grid-column: 2;
+    grid-row: 1;
+    max-width: 720px;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-copy {
+    grid-column: 2;
+    grid-row: 2;
+    display: grid;
+    gap: 10px;
+    max-width: 62ch;
+  }
+
+  /* The label sits in the margin column, level with the top of the band. */
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-inner > .pdp-label,
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-inner > .pdp-material-copy > .pdp-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+@layer components {
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero h1 {
+    margin: 0;
+    max-width: 22ch;
+    color: var(--ink-900);
+    font-family: var(--font-micro);
+    font-size: clamp(2rem, 1.4rem + 2.4vw, 2.75rem);
+    font-weight: 400;
+    letter-spacing: -0.03em;
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+
+  /* The detail band: the record's own second caption over a crop of the handle.
+     `dimensionAlt` is written as a close view, so it is already a caption for
+     this crop; five of seven records have no second file, which is why the
+     figure is cropped from the hero rather than invented. */
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-detail-media {
+    margin: 0;
+    grid-column: 2;
+    max-width: 460px;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-detail-media img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* A crop, not a second photograph. Scaled and offset so the frame lands on
+     the handle and the face, and the caption says so. */
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-detail-media.is-crop {
+    max-width: 380px;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-detail-media.is-crop img {
+    aspect-ratio: 1 / 1 !important;
+    object-fit: cover;
+    object-position: 62% 46%;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-title {
+    margin: 0;
+    color: var(--ink-900);
+    font-family: var(--font-micro);
+    font-size: clamp(1.5rem, 1.2rem + 1.1vw, 2rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-note {
+    margin: 0;
+    color: var(--ink-500);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-fine {
+    margin: 0;
+    max-width: 54ch;
+    color: var(--ink-400);
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. The room band — full bleed, once
+   --------------------------------------------------------------------------
+   The only band wider than the text column. A reference interior at 2.32:1 is
+   not a product photograph and is not treated as one: it runs edge to edge and
+   carries its caption underneath, in the same micro-type as every other
+   caption on the page.
+   -------------------------------------------------------------------------- */
+@layer layout {
+  .door-product-reference-shell .pdp-scene {
+    margin-block: clamp(40px, 5vw, 72px) 0;
+  }
+
+  .door-product-reference-shell .pdp-scene-media {
+    margin: 0;
+  }
+
+  .door-product-reference-shell .pdp-scene-media img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 620px;
+    object-fit: cover;
+  }
+
+  .door-product-reference-shell .pdp-scene-caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    width: min(1160px, 100% - 40px);
+    margin: 14px auto 0;
+    color: var(--ink-400);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    line-height: 1.6;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. The collection strip
+   --------------------------------------------------------------------------
+   All seven doors, in catalogue order, at 1:2 — the proportion of a door leaf,
+   which is what these photographs are. The current record keeps its colour and
+   carries a rule underneath; the others mute. Two neighbours answer "what else
+   is there"; the whole run answers "where does this one sit".
+   -------------------------------------------------------------------------- */
+@layer layout {
+  .door-product-reference-shell .pdp-collection {
+    padding-block: clamp(44px, 5.4vw, 80px);
+  }
+
+  /* The closing grid lives in `layout`, not `components`, and so does its
+     narrow-screen override. Two layers would have decided the phone layout by
+     cascade order instead of by the media query: `components` outranks
+     `layout`, so a one-column override in `layout` would have lost to the
+     two-column rule in `components` and collapsed the headline to 0px wide. */
+  .door-product-reference-shell .pdp-closing-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: clamp(24px, 4vw, 64px);
+    align-items: end;
+  }
+
+  .door-product-reference-shell .pdp-collection-head {
+    display: grid;
+    gap: 10px;
+    margin-bottom: clamp(20px, 2.6vw, 34px);
+  }
+
+  .door-product-reference-shell .pdp-collection-head h2 {
+    margin: 0;
+    color: var(--ink-900);
+    font-family: var(--font-micro);
+    font-size: clamp(1.25rem, 1rem + 0.9vw, 1.75rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .door-product-reference-shell .pdp-collection-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .door-product-reference-shell .pdp-collection-strip figure {
+    margin: 0;
+  }
+
+  .door-product-reference-shell .pdp-collection-strip a {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .door-product-reference-shell .pdp-collection-strip img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 2 !important;
+    object-fit: cover;
+  }
+
+  .door-product-reference-shell .pdp-collection-strip figcaption {
+    display: grid;
+    gap: 4px;
+    padding-top: 10px;
+    color: var(--ink-400);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .door-product-reference-shell .pdp-collection-strip figcaption em {
+    color: var(--ink-900);
+    font-family: var(--font-micro);
+    font-size: 0.5625rem;
+    font-style: normal;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .door-product-reference-shell .pdp-collection-item.is-current figcaption {
+    border-top: 1px solid var(--ink-900);
+    margin-top: 10px;
+    padding-top: 10px;
+    color: var(--ink-900);
+  }
+
+  .door-product-reference-shell .pdp-collection-item.is-current figcaption span {
+    font-weight: 500;
+  }
+
+  /* Hover is a rule that grows under the name, never a lift or a zoom: 0/6
+     reference brands scale a product tile on hover. */
+  .door-product-reference-shell .pdp-collection-strip a figcaption span {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    transition: text-decoration-color 240ms ease;
+  }
+
+  .door-product-reference-shell .pdp-collection-strip a:hover figcaption span,
+  .door-product-reference-shell .pdp-collection-strip a:focus-visible figcaption span {
+    text-decoration-color: var(--clay);
+  }
+
+  .door-product-reference-shell .pdp-collection-strip a:focus-visible {
+    outline: 2px solid var(--ink-900);
+    outline-offset: 4px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Specification band (conditional — no published record has any)
+   -------------------------------------------------------------------------- */
+@layer layout {
+  .door-product-reference-shell .pdp-spec {
+    padding-block: clamp(40px, 5vw, 72px) 0;
+    border-top: 1px solid var(--line-hair);
+  }
+}
+
+@layer components {
+  .door-product-reference-shell .pdp-spec h2 {
+    font-family: var(--font-micro);
+    font-weight: 400;
+    font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--ink-900);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. Closing — the one ink band
+   -------------------------------------------------------------------------- */
+@layer components {
+  .door-product-reference-shell .pdp-closing {
+    margin-top: clamp(48px, 6vw, 88px);
+    padding-block: clamp(44px, 5.4vw, 78px);
+    background: var(--ink-900);
+    color: var(--paper-100);
+  }
+
+  .door-product-reference-shell .pdp-closing .pdp-label {
+    color: rgba(246, 244, 239, 0.62);
+  }
+
+  .door-product-reference-shell .pdp-closing h2 {
+    margin: 12px 0 0;
+    max-width: 24ch;
+    color: var(--paper-100);
+    font-family: var(--font-micro);
+    font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem);
+    font-weight: 400;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+  }
+
+  .door-product-reference-shell .pdp-closing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px 26px;
+  }
+
+  .door-product-reference-shell .pdp-closing-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 26px;
+    border: 1px solid var(--paper-100);
+    background: var(--paper-100);
+    color: var(--ink-900);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: background 220ms ease, color 220ms ease;
+  }
+
+  .door-product-reference-shell .pdp-closing-button:hover {
+    background: transparent;
+    color: var(--paper-100);
+  }
+
+  .door-product-reference-shell .pdp-closing-link {
+    color: var(--paper-100);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-decoration-color: rgba(246, 244, 239, 0.4);
+    text-underline-offset: 6px;
+  }
+
+  .door-product-reference-shell .pdp-closing-link:hover {
+    text-decoration-color: var(--paper-100);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. FAQ band keeps the site rhythm
+   -------------------------------------------------------------------------- */
+@layer layout {
+  .door-product-reference-shell .door-product-detail.pdp .module-faq {
+    margin-top: clamp(48px, 6vw, 88px);
+    padding-block: clamp(36px, 4.4vw, 64px) 0;
+    border-top: 1px solid var(--line-hair);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   8. Narrow screens
+   --------------------------------------------------------------------------
+   The twelve-column measure, the label gutter and the numbered rows all
+   collapse. What must survive at 390px is the photograph at its own
+   proportions, the headline, and one tappable action within the first screen.
+   -------------------------------------------------------------------------- */
+@layer layout {
+  @media (max-width: 900px) {
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-inner,
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-detail-inner,
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-note-inner,
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-inner {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-media,
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-detail-media,
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-media {
+      grid-column: 1;
+      grid-row: auto;
+      max-width: 100%;
+      margin-left: 0;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-copy,
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-material-inner > .pdp-label {
+      grid-column: 1;
+      grid-row: auto;
+    }
+
+    /* The photograph goes above the type on a phone: a visitor who lands here
+       from a catalogue card wants to see the door, not a headline. */
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-media {
+      order: -1;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-copy {
+      padding-top: 0;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .door-product-reference-shell .pdp-closing-inner {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .door-product-reference-shell .pdp-collection-strip {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. Garofoli-style editorial mosaic (2026-12-16)
+   --------------------------------------------------------------------------
+   The product story is three alternating 50/50 rows, each photograph at its
+   own proportions and the copy centred against it. This replaces the
+   catalogue's narrow label gutter and its cropped detail crop; nothing here
+   uses object-fit: cover or a fixed aspect-ratio. */
+@layer layout {
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(32px, 5vw, 88px);
+    align-items: center;
+    padding-block: clamp(40px, 5vw, 80px);
+    border-bottom: 0;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-media {
+    max-width: none;
+    margin: 0;
+  }
+
+  .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-copy {
+    padding-top: 0;
+  }
+
+  .door-product-reference-shell .pdp-mosaic {
+    padding-block: clamp(8px, 2vw, 24px) clamp(24px, 4vw, 48px);
+  }
+
+  .door-product-reference-shell .pdp-mosaic-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(32px, 7vw, 112px);
+    align-items: center;
+    padding-block: clamp(40px, 6vw, 88px);
+  }
+
+  .door-product-reference-shell .pdp-mosaic-row + .pdp-mosaic-row {
+    border-top: 1px solid var(--line-hair);
+  }
+
+  .door-product-reference-shell .pdp-mosaic-row.is-reverse .pdp-mosaic-media {
+    order: 2;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-row.is-reverse .pdp-mosaic-copy {
+    order: 1;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-media {
+    margin: 0;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-media img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-caption {
+    margin-top: 12px;
+    color: var(--ink-400);
+    font-family: var(--font-micro);
+    font-size: 0.6875rem;
+    line-height: 1.6;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-copy {
+    display: grid;
+    align-content: center;
+    gap: 14px;
+    max-width: 46ch;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-title {
+    margin: 0;
+    color: var(--ink-900);
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.35rem + 1.35vw, 2.6rem);
+    font-weight: 400;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-copy > p {
+    margin: 0;
+    color: var(--ink-500);
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-copy > .pdp-mosaic-fine {
+    color: var(--ink-400);
+    font-size: 0.8125rem;
+    line-height: 1.65;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-copy .pdp-richtext p + p {
+    margin-top: 1em;
+  }
+
+  .door-product-reference-shell .pdp-mosaic-copy .pdp-facts {
+    margin-top: 4px;
+  }
+
+  @media (max-width: 900px) {
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-inner {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+    }
+
+    .door-product-reference-shell .pdp[data-variant="catalogue"] .pdp-hero-media {
+      order: -1;
+    }
+
+    .door-product-reference-shell .pdp-mosaic-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+      padding-block: clamp(32px, 8vw, 48px);
+    }
+
+    .door-product-reference-shell .pdp-mosaic-row.is-reverse .pdp-mosaic-media,
+    .door-product-reference-shell .pdp-mosaic-row.is-reverse .pdp-mosaic-copy {
+      order: initial;
+    }
+
+    .door-product-reference-shell .pdp-mosaic-copy {
+      max-width: none;
+    }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   10. Hero product carousel
+   --------------------------------------------------------------------------
+   The frame keeps a 2:3 portrait stage so swapping a product plate for a
+   scene plate never changes the height of the hero. */
+@layer layout {
+  .door-product-reference-shell .pdp-carousel {
+    position: relative;
+    width: 100%;
+  }
+
+  .door-product-reference-shell .pdp-carousel-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    background: var(--paper-200);
+  }
+
+  .door-product-reference-shell .pdp-carousel-slide {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 500ms ease;
+  }
+
+  .door-product-reference-shell .pdp-carousel-slide.is-active {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .door-product-reference-shell .pdp-carousel-slide picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .door-product-reference-shell .pdp-carousel-slide img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .door-product-reference-shell .pdp-carousel-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin-top: 18px;
+  }
+
+  .door-product-reference-shell .pdp-carousel-arrow {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--line-hair);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-700);
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color 180ms ease, color 180ms ease;
+  }
+
+  .door-product-reference-shell .pdp-carousel-arrow:hover,
+  .door-product-reference-shell .pdp-carousel-arrow:focus-visible {
+    border-color: var(--ink-900);
+    color: var(--ink-900);
+  }
+
+  .door-product-reference-shell .pdp-carousel-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .door-product-reference-shell .pdp-carousel-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-400);
+    font-size: 0.55rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .door-product-reference-shell .pdp-carousel-toggle:hover,
+  .door-product-reference-shell .pdp-carousel-toggle:focus-visible {
+    color: var(--ink-900);
+  }
+
+  .door-product-reference-shell .pdp-carousel-dot {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ink-300);
+    opacity: 0.45;
+    cursor: pointer;
+    transition: opacity 180ms ease, width 180ms ease, border-radius 180ms ease;
+  }
+
+  .door-product-reference-shell .pdp-carousel-dot.is-active {
+    width: 22px;
+    border-radius: 999px;
+    background: var(--ink-900);
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .door-product-reference-shell .pdp-carousel-slide {
+      transition: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .door-product-reference-shell .pdp .door-product-button,
+  .door-product-reference-shell .pdp-collection-strip a figcaption span,
+  .door-product-reference-shell .pdp-closing-button {
+    transition: none;
+  }
+}

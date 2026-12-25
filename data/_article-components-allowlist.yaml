@@ -1,0 +1,25 @@
+# DEC-5 article components allow-list.
+# Maps a logical component id (declared in markdown frontmatter `components:`)
+# to a Hugo partial path under `layouts/partials/`.
+#
+# Markdown declares which component to embed; the article-components.html
+# partial looks up the partial against this allow-list and renders it.
+# Unknown ids are silently skipped (HTML comment, no error).
+#
+# This file is NOT page-json. It is a content-layer hint registry.
+
+spec-table: components/spec-table-media
+faq: components/faq-accordion
+case-parameters: components/case-parameter-grid
+architecture-diagram: components/architecture-diagram-split
+product-grid: components/product-card-grid
+article-grid: components/article-card-list
+cta: components/cta-form-footer
+b2b-form: components/b2b-lead-form
+downloads: components/download-list
+support-channels: components/support-channel-list
+image-overlay-grid: components/image-overlay-card-grid
+benefit-grid: components/benefit-icon-grid
+hero-buttons: components/hero-image-buttons
+section-title: components/section-title-center
+factory-feature-grid: components/factory-feature-mixed-grid

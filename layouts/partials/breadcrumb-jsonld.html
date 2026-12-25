@@ -1,0 +1,13 @@
+{{- /*
+  BreadcrumbList JSON-LD. 用法：
+  partial "breadcrumb-jsonld.html" (dict "Page" . "pre" (slice (dict "url" "/products/" "name" "Products")))
+*/ -}}
+{{- $page := .Page -}}
+{{- $items := slice (dict "url" "/" "name" "Home") -}}
+{{- range .pre -}}{{- $items = $items | append . -}}{{- end -}}
+{{- $items = $items | append (dict "url" $page.RelPermalink "name" $page.Title) -}}
+{{- $nodes := slice -}}
+{{- range $index, $item := $items -}}
+  {{- $nodes = $nodes | append (dict "@type" "ListItem" "position" (add $index 1) "name" (index $item "name") "item" (absURL (index $item "url"))) -}}
+{{- end -}}
+<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "BreadcrumbList" "@id" (printf "%s#breadcrumb" $page.Permalink) "itemListElement" $nodes | jsonify | safeJS }}</script>

@@ -1,0 +1,98 @@
+{{- $site := hugo.Data.site -}}
+{{- $navigation := hugo.Data.navigation -}}
+{{- $visualsBrand := hugo.Data.visuals_brand | default dict -}}
+{{- $brandName := $site.brand.name | default .Site.Title -}}
+{{- /* The default mark is the vector CHUNHUI lockup (2071x558 = 3.711:1). It
+       has no bitmap size to downscale, so its source URL is emitted as is and
+       CSS owns the display box. A raster logo uploaded through
+       data/visuals_brand.json still goes through the 160/320px pipeline. */ -}}
+{{- $logoRaw := $visualsBrand.logo | default $site.brand.logo -}}
+{{- $logo := "" -}}
+{{- $logoSet := "" -}}
+{{- $logoWidth := 160 -}}
+{{- $logoHeight := 58 -}}
+{{- with $logoRaw -}}
+  {{- if hasSuffix (lower .) ".svg" -}}
+    {{- $logo = partial "asset-url.html" (dict "path" .) -}}
+    {{- $logoWidth = 2071 -}}
+    {{- $logoHeight = 558 -}}
+  {{- else -}}
+    {{- /* Resize to the box, not the source. 320px covers the 2x case for a
+           160px box; the old 710x258 lockup was being emitted at full size
+           (57 KB) into that slot. */ -}}
+    {{- $logo = partial "asset-url.html" (dict "path" . "width" 160 "format" "png" "quality" 90) -}}
+    {{- $logo2x := partial "asset-url.html" (dict "path" . "width" 320 "format" "png" "quality" 90) -}}
+    {{- $logoSet = printf "%s 1x, %s 2x" $logo $logo2x -}}
+  {{- end -}}
+{{- end -}}
+{{- $currentPath := .RelPermalink -}}
+{{- /* data-header-state is the top state by default, and that default is the
+       safe one: the ribbon is ivory, so with no scroll listener (JS off, a
+       crawler, an older browser) the bar still reads against any hero. */ -}}
+<header class="site-header" data-header-state="top">
+  <div class="container header-inner">
+    <a class="brand{{ with $logo }} has-logo{{ end }}" href="/" aria-label="{{ $brandName }} — home">
+      {{ with $logo }}
+        <img class="brand-logo" src="{{ . }}"{{ with $logoSet }} srcset="{{ . }}"{{ end }} alt="{{ $brandName }}" width="{{ $logoWidth }}" height="{{ $logoHeight }}" decoding="async" data-edit-key="logo" data-edit-file="data/visuals_brand.json">
+      {{ else }}
+        <span class="brand-mark" aria-hidden="true">D</span>
+        <span>
+          <strong>{{ $brandName }}</strong>
+          <small>{{ $site.brand.tagline | default "Interior door systems" }}</small>
+        </span>
+      {{ end }}
+    </a>
+
+    <nav class="nav" id="primary-nav" aria-label="Primary navigation" data-nav>
+      {{ range $navigation.main }}
+        {{- $isCurrent := or (eq .url $currentPath) (and (ne .url "/") (hasPrefix $currentPath .url)) -}}
+        {{- $children := .children | default (slice) -}}
+        <div class="nav-item{{ if $children }} has-children{{ end }}">
+          <a href="{{ .url }}"{{ if $isCurrent }} aria-current="page"{{ end }}>{{ .label }}</a>
+          {{- /* The panel is a sibling of the link, inside the same .nav-item, so
+                 CSS can open it from `:hover` and `:focus-within` without any
+                 JavaScript and without opening every panel at once. Keyboard
+                 order falls out of the DOM: the link, then each child — so a
+                 visitor who tabs to "Products" sees the panel open and reaches
+                 its contents on the next Tab. A child with no url is a group
+                 label (see data/navigation.yaml) and renders as text. */ -}}
+          {{- with $children }}
+            <div class="nav-panel">
+              <ul role="list">
+                {{- range $child := . }}
+                  <li>
+                    {{- with $child.url -}}
+                      <a href="{{ . }}">{{ $child.label }}</a>
+                    {{- else -}}
+                      <span class="nav-panel-label">{{ $child.label }}</span>
+                    {{- end -}}
+                  </li>
+                {{- end }}
+              </ul>
+            </div>
+          {{- end }}
+        </div>
+      {{ end }}
+    </nav>
+
+    {{- /* The CTA comes after the nav in the DOM now. It used to sit between the
+           brand and the nav, so tab order hit the conversion button before any
+           navigation link, and the flex row flung it into a measured 215px gap
+           where it belonged to neither neighbour. Visual order, DOM order and
+           tab order are the same thing again.
+
+       On /contact/ the header CTA would point at the page the visitor is
+       already reading. Point it at that page's own inquiry form instead —
+       the same resolution every in-page button uses. */ -}}
+    {{- $quoteUrl := $navigation.quote.url | default "/contact/" -}}
+    {{- $quoteUrl = partial "button-url.html" (dict "url" $quoteUrl "label" "Request a Quote" "currentPath" $currentPath "samePageAnchor" "contact-form-section") -}}
+    {{- with $quoteUrl }}
+      <a class="button header-button" href="{{ . }}">{{ $navigation.quote.label | default "Contact" }}</a>
+    {{- end }}
+
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" data-nav-toggle>
+      <span class="nav-toggle-icon" aria-hidden="true"></span>
+      <span class="nav-toggle-label">Menu</span>
+    </button>
+  </div>
+</header>

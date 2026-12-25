@@ -1,0 +1,172 @@
+{{- /*
+  Responsive image helper.
+
+  Resolves an image from the Hugo assets/ pipeline and emits a <picture> with
+  WebP sources plus the original format as a fallback. Every rendered <img>
+  carries intrinsic width/height so the browser can reserve layout space and
+  avoid cumulative layout shift, and a `sizes` hint so the browser picks the
+  smallest useful candidate.
+
+  Params (all optional except src):
+    src           "/images/demo/1200-900.png" or "/uploads/..." (assets-relative)
+    alt           accessible alternative text; defaults to empty (decorative)
+    class         class attribute for the <img>
+    sizes         CSS sizes hint, e.g. "(min-width: 900px) 50vw, 100vw"
+    widths        slice of candidate widths, defaults to 480/960/1600
+    loading       "lazy" (default) or "eager"
+    fetchpriority "high" | "low" | "auto"
+    decoding      "async" (default) | "sync"
+    quality       WebP quality 1-100, defaults to 82
+    ratio         CSS aspect-ratio value applied inline, e.g. "4/3"
+    wrapper       when true, wraps the image in the caller's markup instead of <picture>
+
+  Falls back to a plain <img> pointing at the original path when the file is
+  external, missing from assets/, or too small to be worth resizing.
+*/ -}}
+{{- $src := .src | default "" -}}
+{{- $alt := .alt | default "" -}}
+{{- /* Demo photography is stock interior imagery, not a photograph of the thing
+       the surrounding card is about. Call sites passed the card's own title as
+       the alt text ("Design Team", "Global service market map", "Factory
+       equipment"), which turns a stock photo into a claim that it depicts that
+       subject — the one part of a placeholder image a screen-reader user cannot
+       check for themselves. A stock photo used as card decoration conveys
+       nothing beyond the heading already next to it, so its alt is empty.
+       Real product photography keeps whatever alt the caller supplied. */ -}}
+{{- if in $src "/images/demo/" -}}{{- $alt = "" -}}{{- end -}}
+{{- $class := .class | default "" -}}
+{{- $sizes := .sizes | default "" -}}
+{{- $loading := .loading | default "lazy" -}}
+{{- $decoding := .decoding | default "async" -}}
+{{- $fetchpriority := .fetchpriority | default "" -}}
+{{- $quality := .quality | default 82 -}}
+{{- /* Non-WebP browsers get a re-encoded JPEG rather than the original PNG.
+       Re-encoding a photo PNG at q82 cuts it by roughly an order of magnitude;
+       WebP is still offered first for the browsers that support it. */ -}}
+{{- $fallbackFormat := .fallbackFormat | default "jpg" -}}
+{{- $ratio := .ratio | default "" -}}
+{{- /* `ratio: "auto"` means "whatever the file actually is". A fixed ratio in
+       the stylesheet forces every photograph into a landscape window with
+       object-fit: cover, which is fine for a stock filler and wrong for a
+       portrait product shot — the top and bottom of the door are cut off. The
+       file's own dimensions are the only honest answer, and they are readable
+       here because the image resolves through the pipeline.
+
+       An unknown ratio (remote URL, no pipeline match) leaves $ratio empty
+       rather than inventing one, so the caller's CSS still governs. */ -}}
+{{- if eq $ratio "auto" -}}
+  {{- $ratio = partial "image-ratio.html" (dict "path" $src) -}}
+{{- end -}}
+{{- /* Resolve through the assets pipeline once, up front: the "auto" ratio above
+       needed the file's real dimensions, and everything below needs the resource
+       itself. An external URL or a file that only exists under static/ leaves
+       $res empty and takes the plain-<img> branch at the end. */ -}}
+{{- $assetPath := strings.TrimPrefix "/" (strings.TrimPrefix "static/" $src) -}}
+{{- $res := "" -}}
+{{- if not (or (hasPrefix $src "http://") (hasPrefix $src "https://") (hasPrefix $src "data:")) -}}
+  {{- with resources.Get $assetPath }}{{ $res = . }}{{ end -}}
+{{- end -}}
+
+{{- /* One global ladder, not a per-call-site slice.
+
+       Each call site used to pass its own widths (400/800, 640/1000/1400,
+       160/320 …) and this partial then always appended the original's full
+       width as a final candidate. The result was a ladder with a hole in it —
+       400 → 800 → 2720 — so a 2x display of the homepage hero picked the 2720
+       candidate and downloaded 1.3 MB. `sizes` already tells the browser how
+       wide the slot is; the job of this list is only to offer a dense, evenly
+       spaced set of real widths to choose from.
+
+       The top of the ladder is capped: past ~2000 CSS px an image is a
+       placeholder asset, not a photo worth the bytes. */ -}}
+{{- $LADDER := slice 320 480 640 800 1200 1600 2000 -}}
+{{- $widths := .widths | default $LADDER -}}
+{{- /* Ceiling for the candidate set, when the slot can never use the wide end.
+       A 30vw grid card is ~430 CSS px at 1440, so its 2x display needs 860 —
+       every candidate past that is a rendered file that sits in the build and,
+       on the homepage, counts against the payload budget. Zero means no cap. */ -}}
+{{- $maxWidth := .maxWidth | default 0 -}}
+
+{{- $attrs := slice -}}
+{{- with $class }}{{ $attrs = $attrs | append (printf `class=%q` .) }}{{ end -}}
+{{- /* `alt=""` must reach the browser as an explicit empty string, not as a
+       bare `alt` attribute. Hugo's attribute printer collapses an empty string
+       to the valueless form, and a valueless `alt` is invalid HTML: assistive
+       technology then falls back to reading the file name. Passing the quotes
+       through safeHTMLAttr keeps the empty value intact. */ -}}
+{{- $altAttr := printf `alt=%q` ($alt | default "") -}}
+{{- with $ratio }}{{ $attrs = $attrs | append (printf `style="aspect-ratio:%s"` .) }}{{ end -}}
+{{- if ne $loading "" }}{{ $attrs = $attrs | append (printf `loading=%q` $loading) }}{{ end -}}
+{{- with $decoding }}{{ $attrs = $attrs | append (printf `decoding=%q` .) }}{{ end -}}
+{{- with $fetchpriority }}{{ $attrs = $attrs | append (printf `fetchpriority=%q` .) }}{{ end -}}
+
+{{- /* $res was resolved above, where an "auto" ratio needed the file's own
+       dimensions. Re-resolving here would only repeat the same lookup. */ -}}
+
+{{- if and $res (gt $res.Width 200) -}}
+  {{- /* Build one candidate per requested width that does not upscale, and that
+         does not exceed the caller's ceiling. */ -}}
+  {{- $srcsetWebp := slice -}}
+  {{- $srcsetFallback := slice -}}
+  {{- $candidates := slice -}}
+  {{- range $widths -}}
+    {{- if and (le . $res.Width) (or (eq $maxWidth 0) (le . $maxWidth)) -}}
+      {{- $candidates = $candidates | append . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if eq (len $candidates) 0 -}}
+    {{- /* A ceiling below the smallest rung still has to produce one candidate,
+           or the srcset would be empty and the browser would get no image. */ -}}
+    {{- $candidates = $candidates | append (cond (lt $res.Width 320) $res.Width 320) -}}
+  {{- end -}}
+  {{- $topW := $res.Width -}}
+  {{- if gt $maxWidth 0 -}}{{- $topW = cond (gt $maxWidth $res.Width) $res.Width $maxWidth -}}{{- end -}}
+  {{- if and (not (in $candidates $topW)) (le $topW 2000) -}}
+    {{- $candidates = $candidates | append $topW -}}
+  {{- end -}}
+  {{- range $candidates -}}
+    {{- $webp := $res.Resize (printf "%dx webp q%d" . $quality) -}}
+    {{- $srcsetWebp = $srcsetWebp | append (printf "%s %dw" $webp.RelPermalink $webp.Width) -}}
+    {{- $orig := $res.Resize (printf "%dx %s q%d" . $fallbackFormat $quality) -}}
+    {{- $srcsetFallback = $srcsetFallback | append (printf "%s %dw" $orig.RelPermalink $orig.Width) -}}
+  {{- end -}}
+  {{- $fallbackW := index $candidates (sub (len $candidates) 1) -}}
+  {{- if gt (len $candidates) 1 }}{{ $fallbackW = index $candidates (div (len $candidates) 2) }}{{ end -}}
+  {{- $fallback := $res.Resize (printf "%dx %s q%d" $fallbackW $fallbackFormat $quality) -}}
+  {{- $srcsetWebpStr := delimit $srcsetWebp ", " -}}
+  {{- $srcsetFallbackStr := delimit $srcsetFallback ", " -}}
+  {{- $sizesAttr := "" -}}
+  {{- with $sizes }}{{ $sizesAttr = printf ` sizes=%q` . }}{{ end -}}
+  <picture>
+    <source type="image/webp" srcset="{{ $srcsetWebpStr }}"{{ $sizesAttr | safeHTMLAttr }}>
+    <img src="{{ $fallback.RelPermalink }}" srcset="{{ $srcsetFallbackStr }}"{{ $sizesAttr | safeHTMLAttr }} width="{{ $fallback.Width }}" height="{{ $fallback.Height }}" {{ $altAttr | safeHTMLAttr }} {{ delimit $attrs " " | safeHTMLAttr }}>
+  </picture>
+{{- else -}}
+  {{- /* No pipeline match: emit the original path untouched, but still keep the
+         attribute order stable so callers can style the element.
+
+         This branch used to emit a bare <img> with no width/height at all,
+         which is exactly the layout-shift bug the rest of this partial exists to
+         prevent — it just never fired because every current image resolves
+         through the pipeline. It fires for an external URL, a file missing from
+         assets/, or an image narrower than 200px, and in those cases the browser
+         reserves no space until the file arrives and the page jumps.
+
+         The intrinsic size cannot be read without loading the file, so when the
+         caller supplied a `ratio` we derive a matching nominal pair from it.
+         That is not a claim about the file: width/height on an <img> whose CSS
+         sets `width:100%; height:auto` is used only for aspect-ratio
+         reservation, and the ratio is precisely what the caller asked for. */ -}}
+  {{- $dimAttrs := "" -}}
+  {{- if $ratio -}}
+    {{- $parts := split $ratio "/" -}}
+    {{- if eq (len $parts) 2 -}}
+      {{- $w := int (index $parts 0) -}}
+      {{- $h := int (index $parts 1) -}}
+      {{- if and (gt $w 0) (gt $h 0) -}}
+        {{- $dimAttrs = printf ` width="%d" height="%d"` (mul $w 300) (mul $h 300) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  <img src="{{ $src }}" {{ $altAttr | safeHTMLAttr }} {{ delimit $attrs " " | safeHTMLAttr }}{{ $dimAttrs | safeHTMLAttr }}>
+{{- end -}}

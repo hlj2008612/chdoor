@@ -1,0 +1,235 @@
+{{- $title := .Title -}}
+{{- $description := .Params.description | default "" -}}
+{{- $casePages := hugo.Data.page_modules.pages | default dict -}}
+{{- $caseData := index $casePages "case-detail" | default dict -}}
+{{- $sections := $caseData.sections | default (slice) -}}
+{{- $solutionMatches := where $sections "id" "case-solution" -}}
+{{- $solutionSection := dict -}}
+{{- if gt (len $solutionMatches) 0 -}}{{- $solutionSection = index $solutionMatches 0 -}}{{- end -}}
+
+{{- $heroImage := (partial "resolve-image.html" (dict "path" (.Params.heroImage | default .Params.image | default ""))).src -}}
+{{- if not $heroImage -}}{{- $heroImage = "/images/demo/2800-960.png" -}}{{- end -}}
+
+{{- $facts := .Params.projectFacts | default (slice) -}}
+{{- if eq (len $facts) 0 -}}
+  {{- $doorTypesValue := "" -}}
+  {{- with .Params.doorTypes -}}
+    {{- if reflect.IsSlice . -}}{{- $doorTypesValue = delimit . ", " -}}{{- else -}}{{- $doorTypesValue = . -}}{{- end -}}
+  {{- end -}}
+  {{- $productsUsedValue := "" -}}
+  {{- with .Params.productsUsed -}}
+    {{- if reflect.IsSlice . -}}{{- $productsUsedValue = delimit . ", " -}}{{- else -}}{{- $productsUsedValue = . -}}{{- end -}}
+  {{- end -}}
+  {{- /* Only facts the editor actually supplied are shown. This block used to
+         fill every missing field with the literal string "Pending source
+         approval", so an unwritten case study published six rows of that
+         sentence as if it were project data. */ -}}
+  {{- $candidates := slice
+    (dict "label" "Project Type" "value" (.Params.projectType | default ""))
+    (dict "label" "Location" "value" (.Params.location | default ""))
+    (dict "label" "Project Year" "value" (.Params.projectYear | default ""))
+    (dict "label" "Application" "value" (.Params.application | default ""))
+    (dict "label" "Door Types" "value" $doorTypesValue)
+    (dict "label" "Products Used" "value" $productsUsedValue)
+  -}}
+  {{- $facts = slice -}}
+  {{- range $candidates -}}
+    {{- if (partial "clean-copy.html" (dict "text" (index . "value"))) -}}
+      {{- $facts = $facts | append (dict "label" (index . "label") "value" (partial "clean-copy.html" (dict "text" (index . "value")))) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $galleryImages := slice -}}
+{{- with .Params.gallery -}}
+  {{- range . -}}
+    {{- $src := . -}}
+    {{- $alt := $title -}}
+    {{- if reflect.IsMap . -}}
+      {{- $src = index . "src" | default (index . "image") | default "" -}}
+      {{- $alt = index . "alt" | default (index . "label") | default $title -}}
+    {{- end -}}
+    {{- if $src -}}
+      {{- if hasPrefix $src "static/" -}}{{- $src = strings.TrimPrefix "static" $src -}}{{- end -}}
+      {{- if and $src (not (or (hasPrefix $src "/") (hasPrefix $src "http://") (hasPrefix $src "https://"))) -}}{{- $src = printf "/%s" $src -}}{{- end -}}
+      {{- $galleryImages = $galleryImages | append (dict "src" $src "alt" $alt) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if eq (len $galleryImages) 0 -}}
+  {{- /* No stock fallback. This used to fill the gallery with five demo
+         images captioned "Case living room visual" / "Case bedroom detail
+         visual", which presents unrelated photos as photographs of this
+         project. A missing gallery is omitted (see the caller's length check);
+         an invented one is a false claim about a customer's home. */ -}}
+{{- end -}}
+
+{{- $solutionItems := .Params.solutionItems | default $solutionSection.items | default (slice) -}}
+{{- /* No invented default. This used to fall back to "The project detail
+       template supports verified owner-provided case content, visual
+       galleries, solution notes, and related product references in one static
+       Hugo page." — a sentence about the template, published as if it described
+       the project. Empty means the section is omitted. */ -}}
+{{- $solutionIntro := partial "clean-copy.html" (dict "text" (.Params.solutionIntro | default "")) -}}
+{{- if and (not $solutionIntro) (eq (len $solutionItems) 0) -}}
+  {{- $solutionIntro = partial "clean-copy.html" (dict "text" ($solutionSection.body | default "")) -}}
+{{- end -}}
+
+{{- $includePreviewDrafts := eq (getenv "HUGO_SVELTIA_PREVIEW_INCLUDE_DRAFTS") "true" -}}
+{{- /* The editor's picks win. `relatedProducts` was declared on the case-studies
+       collection and read by nothing, so the "Products Used in This Project"
+       block below listed the first four products of the whole catalogue no
+       matter what the editor picked — a factual claim about a specific project,
+       assembled from an alphabetical accident. Falls back to that behaviour only
+       when nothing was picked. */ -}}
+{{- $products := partial "related-items.html" (dict "Page" . "key" "relatedProducts" "section" "products" "kind" "product" "includeDrafts" $includePreviewDrafts) -}}
+{{- if eq (len $products) 0 -}}
+{{- with (.Site.GetPage "section" "products") -}}
+  {{- $products = partial "_markdown-list-items.html" (dict "Page" . "kind" "product" "includeDrafts" $includePreviewDrafts) -}}
+{{- end -}}
+{{- end -}}
+
+<article class="door-case-detail">
+  <section class="door-case-hero" style="--door-case-hero-image: url('{{ partial "asset-url.html" (dict "path" $heroImage "width" 1920) }}');">
+    <div class="door-case-container door-case-hero-inner">
+      <nav class="door-case-breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a><span>/</span><a href="/case-studies/">Case Studies</a><span>/</span><span>{{ $title }}</span>
+      </nav>
+      <h1>{{ $title }}</h1>
+    </div>
+  </section>
+
+  {{- $caseBody := partial "clean-html.html" (dict "html" (.Content | string)) -}}
+  {{- $caseLede := partial "clean-copy.html" (dict "text" $description) -}}
+  {{- if or $caseBody $caseLede (gt (len $facts) 0) }}
+  <section class="door-case-overview-section">
+    <div class="door-case-container door-case-overview-grid">
+      {{ if or $caseBody $caseLede }}
+      <div class="door-case-overview-copy">
+        {{- /* Kicker and heading were both the literal words "Project
+               Overview", so the band printed them twice, one above the other. */ -}}
+        <p class="door-case-kicker">The Brief</p>
+        <h2>Project Overview</h2>
+        {{ with $caseBody }}
+          <div class="door-case-richtext">{{ . | safeHTML }}</div>
+        {{ else }}
+          {{ with $caseLede }}<p>{{ . }}</p>{{ end }}
+        {{ end }}
+      </div>
+      {{ end }}
+      {{ if gt (len $facts) 0 }}
+        <aside class="door-case-fact-card" aria-label="Project facts">
+          {{ range $facts }}
+            {{- $label := index . "label" | default "" -}}
+            {{- $value := index . "value" | default "" -}}
+            <div class="door-case-fact-row">
+              <span>{{ $label }}</span>
+              <strong>{{ $value }}</strong>
+            </div>
+          {{ end }}
+        </aside>
+      {{ end }}
+    </div>
+  </section>
+  {{ end }}
+
+  {{ if gt (len $galleryImages) 0 }}
+  <section class="door-case-gallery-section" aria-label="Project gallery">
+    <div class="door-case-container">
+      <div class="door-case-gallery">
+        {{ range first 5 $galleryImages }}
+          <figure>
+            {{ partial "img.html" (dict "src" (index . "src") "alt" (index . "alt") "sizes" "(min-width: 900px) 32vw, 92vw" "ratio" "auto") }}
+          </figure>
+        {{ end }}
+      </div>
+    </div>
+  </section>
+  {{ end }}
+
+  {{ if or $solutionIntro (gt (len $solutionItems) 0) }}
+  <section class="door-case-solution-band">
+    <div class="door-case-container door-case-solution-grid">
+      {{ if $solutionIntro }}
+      <div class="door-case-solution-intro">
+        {{- /* Kicker duplicated the heading verbatim. */ -}}
+        <p class="door-case-kicker">What We Delivered</p>
+        <h2>Our Solution</h2>
+        <p>{{ $solutionIntro }}</p>
+      </div>
+      {{ end }}
+      <div class="door-case-solution-items">
+        {{ range first 5 $solutionItems }}
+          {{- $item := . -}}
+          {{- $itemTitle := partial "clean-copy.html" (dict "text" (index $item "title")) -}}
+          {{- $itemBody := partial "clean-copy.html" (dict "text" (index $item "description")) -}}
+          {{- with $itemTitle }}
+          <article>
+            <span class="door-case-solution-icon" aria-hidden="true"></span>
+            <h3>{{ . }}</h3>
+            {{ with $itemBody }}<p>{{ . }}</p>{{ end }}
+          </article>
+          {{- end }}
+        {{ end }}
+      </div>
+    </div>
+  </section>
+  {{ end }}
+
+  {{ if gt (len $products) 0 }}
+    <section class="door-case-products-section">
+      <div class="door-case-container">
+        <p class="door-case-kicker">Project Products</p>
+        <h2>Products Used in This Project</h2>
+        <div class="door-case-products-grid">
+          {{ range first 4 $products }}
+            {{- $item := . -}}
+            {{- $image := (index $item "displayImage") | default (index $item "image") -}}
+            {{- $description := index $item "description" | default "" -}}
+            {{- if or (in (lower $description) "todo") (in (lower $description) "placeholder") -}}{{- $description = "" -}}{{- end -}}
+            <article class="door-case-product-card">
+              {{ if $image }}
+                <a class="door-case-product-media" href="{{ index $item "url" }}" aria-label="{{ index $item "title" }}">
+                  {{ partial "img.html" (dict "src" $image "alt" (index $item "title") "sizes" "(min-width: 900px) 30vw, 90vw" "ratio" "auto") }}
+                </a>
+              {{ end }}
+              <div class="door-case-product-body">
+                <h3><a href="{{ index $item "url" }}">{{ index $item "title" }}</a></h3>
+                {{ with $description }}<p>{{ . }}</p>{{ end }}
+              </div>
+            </article>
+          {{ end }}
+        </div>
+      </div>
+    </section>
+  {{ end }}
+
+  {{- /* SEO/GEO：可见 FAQ + 相关案例内链 + 结构化数据 */ -}}
+  {{ partial "faq.html" . }}
+  {{- $relatedCases := first 3 (where (where site.RegularPages "Section" "case-studies") "Permalink" "!=" .Permalink) -}}
+  {{- if gt (len $relatedCases) 0 -}}
+  <style>
+    .door-case-related{border-top:1px solid rgba(0,0,0,.08);padding:3rem 0;}
+    .door-case-related-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1.25rem;margin-top:1.25rem;}
+    .door-case-related-card{display:block;border:1px solid rgba(0,0,0,.1);border-radius:12px;padding:1.1rem 1.2rem;text-decoration:none;color:inherit;background:#fff;}
+    .door-case-related-card strong{display:block;margin-bottom:.3rem;}
+    .door-case-related-card p{margin:0;font-size:.9rem;opacity:.75;line-height:1.6;}
+  </style>
+  <section class="door-case-related" aria-labelledby="related-cases-heading">
+    <div class="door-case-container">
+      <p class="door-case-kicker">More Projects</p>
+      <h2 id="related-cases-heading">Related Case Studies</h2>
+      <div class="door-case-related-grid">
+        {{ range $relatedCases }}
+          <a class="door-case-related-card" href="{{ .RelPermalink }}">
+            <strong>{{ .Title }}</strong>
+            {{ with .Params.description }}<p>{{ . | truncate 110 }}</p>{{ end }}
+          </a>
+        {{ end }}
+      </div>
+    </div>
+  </section>
+  {{- end -}}
+  {{ partial "geo-jsonld.html" . }}
+  {{- partial "breadcrumb-jsonld.html" (dict "Page" . "pre" (slice (dict "url" "/case-studies/" "name" "Case Studies"))) -}}
+</article>

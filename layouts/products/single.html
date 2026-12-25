@@ -1,0 +1,7 @@
+{{ define "main" }}
+{{- /* `products/single.html` only ever renders for pages in the products
+       section, so the old else-branch was unreachable: it re-ran the generic
+       module renderer for a page type that never arrives here. The one thing
+       worth keeping is the product template itself. */ -}}
+{{ partial "product-detail.html" . }}
+{{ end }}

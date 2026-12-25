@@ -1,0 +1,62 @@
+{{- /* Resolve a product's category slug.
+
+       The list of legal slugs lives in data/product_categories.yaml. A record
+       that declares `productType` gets it back verbatim after a whitelist check;
+       anything outside the list is a build error, not a silent new category.
+
+       Records written before that field existed fall back to the old substring
+       heuristic — but the heuristic's answer is validated too, so it can never
+       invent a seventh category either.
+
+       Params (a dict, usually a page or a card dict):
+         productType / category  explicit declaration, wins when present
+         title                   used by the fallback heuristic
+         slug                    used by the fallback heuristic
+
+       Returns the slug, or "" when the record legitimately has no category.
+*/ -}}
+{{- $categories := hugo.Data.product_categories.categories | default (slice) -}}
+{{- $legal := slice -}}
+{{- range $categories -}}{{- $legal = $legal | append .slug -}}{{- end -}}
+
+{{- $declared := .productType | default .category | default "" | lower -}}
+{{- $declared = trim $declared " " -}}
+{{- $result := "" -}}
+
+{{- if $declared -}}
+  {{- if in $legal $declared -}}
+    {{- $result = $declared -}}
+  {{- else -}}
+    {{- errorf "product %q declares productType %q, which is not in data/product_categories.yaml (allowed: %s)" (.title | default .Title | default "?") $declared (delimit $legal ", ") -}}
+  {{- end -}}
+{{- else -}}
+  {{- /* Fallback for records that predate the explicit field. Matches on
+         title + slug + series only; the previous version also matched the
+         declared category against itself, which made every value "work". */ -}}
+  {{- $title := .title | default .Title | default "" -}}
+  {{- $slug := .slug | default .Slug | default "" -}}
+  {{- $source := printf "%s %s" $title $slug | lower -}}
+  {{- if or (in $source "barn") (in $source "sliding track") -}}
+    {{- /* Barn doors are tested before "wood": a record titled "Rustic Wood
+           Barn Door" would otherwise match the wood branch below and land in
+           the interior-door family. */ -}}
+    {{- if or (in $source "hardware") (in $source "track") (in $source "roller") -}}
+      {{- $result = "barn-hardware" -}}
+    {{- else if or (in $source "double") (in $source "pair") -}}
+      {{- $result = "barn-double-doors" -}}
+    {{- else -}}
+      {{- $result = "barn-sliding-doors" -}}
+    {{- end -}}
+  {{- else if in $source "custom" -}}
+    {{- $result = "custom-doors" -}}
+  {{- else if or (in $source "hotel") (in $source "verona") -}}
+    {{- $result = "hotel-project-doors" -}}
+  {{- else if or (in $source "office") (in $source "atlas") (in $source "eclipse") (in $source "acoustic") -}}
+    {{- $result = "office-doors" -}}
+  {{- else if or (in $source "wood") (in $source "walnut") (in $source "siena") -}}
+    {{- $result = "wooden-texture-doors" -}}
+  {{- else if or (in $source "minimal") (in $source "slim") (in $source "matte") (in $source "hidden") (in $source "beige") (in $source "milano") (in $source "horizon") (in $source "lumi") -}}
+    {{- $result = "modern-minimalist-doors" -}}
+  {{- end -}}
+{{- end -}}
+{{- return $result -}}

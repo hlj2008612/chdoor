@@ -1,0 +1,37 @@
+{{- /* Resolve a data-authored card destination to a page that will actually be
+       built, or degrade it to a fallback the caller names.
+
+       Why this exists: data/page_modules.yaml carries 30 hand-written links to
+       the four product detail pages (home feature cards, the new-product rack,
+       the product-grid cards' overlay links and their in-card buttons, and the
+       product-detail section's own `route`). When those content records are
+       held back as drafts — which is what a page whose body is still an
+       internal note has to be — every one of those links becomes a dead end:
+       the card still renders, still looks clickable, and 404s on click. The
+       build has no way to notice, because the checker only sees the HTML that
+       was produced, and Hugo happily emits an href to a page it never built.
+
+       So the lookup happens here instead of in the data file. site.GetPage
+       returns nothing for a page that is not in this build (draft, future
+       date, or deleted), and the card degrades to the caller's fallback: the
+       product index for product cards, an unlinked card otherwise. That keeps
+       the data file honest — it still says which product a card means — while
+       the output never promises a page that does not exist.
+
+       A URL that is already external, or already a same-page anchor, passes
+       through untouched. */ -}}
+{{- $url := .url | default "" -}}
+{{- $fallback := .fallback | default "" -}}
+{{- $resolved := $url -}}
+{{- if $url -}}
+  {{- if and (hasPrefix $url "/") (not (hasPrefix $url "//")) -}}
+    {{- $path := index (split $url "#") 0 -}}
+    {{- $path = index (split $path "?") 0 -}}
+    {{- if $path -}}
+      {{- if not (site.GetPage $path) -}}
+        {{- $resolved = $fallback -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $resolved -}}
