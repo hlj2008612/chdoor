@@ -148,7 +148,7 @@
   {{ end }}
 
   {{ if or $solutionIntro (gt (len $solutionItems) 0) }}
-  <section class="door-case-solution-band">
+  <section class="door-case-solution-band" style="--door-case-solution-image: url('{{ partial "asset-url.html" (dict "path" "/images/demo/2800-960.png" "width" 1600) }}');">
     <div class="door-case-container door-case-solution-grid">
       {{ if $solutionIntro }}
       <div class="door-case-solution-intro">

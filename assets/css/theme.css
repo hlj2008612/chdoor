@@ -2179,7 +2179,7 @@ because it points at the
   color: #f7efe4;
   background:
     linear-gradient(90deg, rgba(26, 22, 18, 0.95), rgba(30, 25, 20, 0.9)),
-    url("../images/demo/2800-960.png") center / cover;
+    var(--door-case-solution-image, none) center / cover;
 }.door-case-solution-grid{
   display: grid;
   grid-template-columns: minmax(260px, 0.56fr) minmax(0, 1fr);
@@ -2484,7 +2484,7 @@ because it points at the
   color: #fff;
   background:
     linear-gradient(180deg, rgba(29, 22, 17, 0.48), rgba(29, 22, 17, 0.9)),
-    url("../images/demo/1200-900.png") center / cover;
+    var(--door-article-resource-image, none) center / cover;
 }.door-article-resource-card h2{
   max-width: 190px;
   color: #fff;
