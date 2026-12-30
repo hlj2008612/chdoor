@@ -1357,7 +1357,8 @@
               "country" (slice "United States" "Canada" "United Kingdom" "Germany" "France" "Italy" "Spain" "Netherlands" "United Arab Emirates" "Saudi Arabia" "Australia" "Japan" "South Korea" "Singapore" "Other")
               "inquiry_type" (slice "Product inquiry" "Project quotation" "Custom order" "Dealer / distribution" "Technical support" "Other")
             -}}
-<form class="json-form" action="{{ partial "site-url.html" "/api/inquiry" }}" method="post" data-inquiry-form>
+              {{- $inquiryEndpoint := site.Params.inquiryEndpoint | default (partial "site-url.html" "/api/inquiry") -}}
+<form class="json-form" action="{{ $inquiryEndpoint }}" method="post" data-inquiry-form>
               <div class="form-status" data-form-status role="status" aria-live="polite"></div>
               {{ range $section.form.fields }}
                 {{- $field := . -}}

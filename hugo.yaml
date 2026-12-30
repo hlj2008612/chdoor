@@ -15,6 +15,12 @@ disableKinds:
 
 params:
   description: "Explore Carbon Crystal Door interior doors - product lines, materials, finishes, applications, case studies, and sourcing resources for residential and commercial projects."
+  # Public inquiry API origin. The public pages are hosted on GitHub Pages
+  # (https://hlj2008612.github.io/chdoor/) while the inquiry API runs on the
+  # Door VM behind the Cloudflare Tunnel; the form posts cross-origin to this
+  # absolute endpoint (the VM allows exactly the GitHub Pages origin via CORS).
+  # Leave empty to fall back to the site-relative /api/inquiry path.
+  inquiryEndpoint: "https://chdoor.ccwu.cc/api/inquiry"
 
 # Mounts are declared explicitly because supplying any mount replaces Hugo's
 # defaults wholesale. Only directories that exist are mounted: an `i18n` mount
